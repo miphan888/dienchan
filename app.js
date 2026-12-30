@@ -482,8 +482,13 @@
       var hb = $('#hlBar');
       if (hb) {
         if (st.hl.length) {
+          var other = st.hl.filter(function (id) {
+            var p = byId[id]; if (!p) return false;
+            return st.side === 'front' ? (!p.xs.length && p.ps.length) : (!p.ps.length && p.xs.length);
+          }).length;
           hb.hidden = false;
-          hb.innerHTML = '<span class="hl-t">' + ic('layers') + ' Đang làm nổi: <b>' + esc(st.hlTitle || 'bộ huyệt') + '</b> · ' + st.hl.length + ' huyệt</span>' +
+          hb.innerHTML = '<span class="hl-t">' + ic('layers') + ' Đang làm nổi: <b>' + esc(st.hlTitle || 'bộ huyệt') + '</b> · ' + st.hl.length + ' huyệt' +
+            (other ? ' <span class="hl-sub">(' + other + ' ở ' + (st.side === 'front' ? 'mặt bên' : 'chính diện') + ')</span>' : '') + '</span>' +
             (st.hlKey && condByKey[st.hlKey] ? '<a class="btn xs" href="#/phac-do/' + st.hlKey + '">Mở phác đồ</a>' : '') +
             '<button type="button" class="btn xs" id="hlClear">Bỏ lọc</button>';
           var hc = $('#hlClear'); if (hc) hc.addEventListener('click', function () { st.hl = []; st.hlTitle = ''; st.hlKey = ''; go('#/?side=' + st.side); });

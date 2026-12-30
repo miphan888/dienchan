@@ -1,5 +1,7 @@
 # Diện Chẩn — Sổ tay huyệt & phác đồ Bùi Quốc Châu
 
+> Bản chạy trực tuyến: https://miphan888.github.io/dienchan/
+
 Ứng dụng web tra cứu **Diện Chẩn – Điều khiển Liệu pháp** (GS.TSKH Bùi Quốc Châu) bằng tiếng Việt: bản đồ huyệt trên mặt, tìm kiếm huyệt vị và tra cứu cách chữa trị theo tên bệnh. Chạy trực tiếp trong trình duyệt, không cần máy chủ, không cần cài đặt — dữ liệu nằm sẵn trong thư mục `data/`.
 
 ## Tính năng

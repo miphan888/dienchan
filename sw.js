@@ -1,5 +1,5 @@
 /* Diện Chẩn — service worker (offline cache) */
-var CACHE = 'dienchan-v1';
+var CACHE = 'dienchan-v2';
 var CORE = [
   './', 'index.html', 'app.css', 'app.js', 'face.js', 'manifest.webmanifest',
   'data/points.js', 'data/classify.js', 'data/conditions.js', 'data/articles.js',
@@ -32,3 +32,4 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
+

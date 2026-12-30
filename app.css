@@ -319,6 +319,7 @@ a.chip.main:hover { color: #fff; }
 }
 .hl-t { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; min-width: 0; }
 .hl-t .ic { width: 15px; height: 15px; color: var(--accent); }
+.hl-sub { color: var(--muted); font-size: 11.5px; }
 .hlbar .btn { background: var(--card); }
 
 .mapbox {
