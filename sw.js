@@ -1,5 +1,5 @@
 /* Diện Chẩn — service worker (offline cache) */
-var CACHE = 'dienchan-v4';
+var CACHE = 'dienchan-v5';
 var CORE = [
   './', 'index.html', 'app.css', 'app.js', 'face.js', 'art.js', 'manifest.webmanifest',
   'data/points.js', 'data/classify.js', 'data/conditions.js', 'data/articles.js', 'data/detail.js',
