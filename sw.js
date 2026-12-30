@@ -1,8 +1,8 @@
 /* Diện Chẩn — service worker (offline cache) */
-var CACHE = 'dienchan-v2';
+var CACHE = 'dienchan-v4';
 var CORE = [
-  './', 'index.html', 'app.css', 'app.js', 'face.js', 'manifest.webmanifest',
-  'data/points.js', 'data/classify.js', 'data/conditions.js', 'data/articles.js',
+  './', 'index.html', 'app.css', 'app.js', 'face.js', 'art.js', 'manifest.webmanifest',
+  'data/points.js', 'data/classify.js', 'data/conditions.js', 'data/articles.js', 'data/detail.js',
   'data/content.js', 'data/diagrams.js', 'data/guides.js', 'data/uses.js', 'data/meta.js',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
@@ -32,4 +32,3 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
-

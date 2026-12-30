@@ -44,6 +44,7 @@ PAGES = {
     "dien-chan-la-gi": A + "dien-chan-bui-quoc-chau/dien-chan-la-gi",
     "5-phuong-phap-5-nguyen-tac": A + "gstskh-bui-quoc-chau/5-phuong-phap-5-nguyen-tac-can-ban-cua-nguoi-lam-dien-chan",
     "8-thuyet-can-ban": A + "gstskh-bui-quoc-chau/8-thuyet-can-ban-cua-dien-chan-bui-quoc-chau",
+    "dong-ung-trong-dien-chan": A + "dien-chan-bui-quoc-chau/dong-ung-trong-dien-chan",
     "do-hinh-phan-chieu-noi-tang": A + "gstskh-bui-quoc-chau/do-hinh-phan-chieu-noi-tang",
     "do-hinh-phan-chieu-ngoai-vi": A + "gstskh-bui-quoc-chau/do-hinh-phan-chieu-ngoai-vi",
     "sau-vung-phan-chieu-he-bach-huyet": A + "dien-chan-bui-quoc-chau/sau-vung-phan-chieu-he-bach-huyet",

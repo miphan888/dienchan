@@ -534,6 +534,11 @@ ALIAS = {
     "hoa hap ha nhiet": "lam mat ha nhiet",
     "lam mat": "lam mat ha nhiet",
     "lam am": "lam am nong",
+    "dai duong": "tieu duong",
+    "hen phe quan": "suyen",
+    "dau bung tieu chay": "tieu chay",
+    "u xo tu cung": "u cung",
+    "dau khop goi thap khop goi": "dau khop goi thap khop goi",
 }
 RELATED = {
     "cam-lanh": ["cam-mao"], "cam-nong": ["cam-mao"],
@@ -641,6 +646,134 @@ def build_conditions(defi, p52, vand, classify):
         c["letter"] = "Đ"
     out.sort(key=lambda c: (strip_acc(c["name"]).lower()))
     print("  merged conditions:", len(out))
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# 7b. detailed step-by-step protocols (dienchanviet.vn condition articles)
+# --------------------------------------------------------------------------- #
+DETAIL_DIR = os.path.join(SRC, "extra3")
+DETAIL_MAP = [
+    ("trao-nguoc-da-day", "Trào ngược dạ dày", ["benh-bao-tu-la-lach__4-buoc-dien-chan-chua-trao-nguoc-da-day"]),
+    ("tieu-duong", "Tiểu đường", ["he-tim-mach-tuan-hoan-mau__5-buoc-dien-chan-chua-benh-tieu-duong", "benh-bao-tu-la-lach__3-buoc-dien-chan-khac-che-tieu-duong-14-nam"]),
+    ("di-ung", "Dị ứng", ["benh-da-va-mo-duoi-da__dien-chan-ho-tro-khac-phuc-di-ung"]),
+    ("cap-cuu-ngat-xiu-trung-gio", None, ["benh-he-than-kinh-tam-than__3-buoc-bam-huyet-chua-ngat-xiu"]),
+    ("liet-day-than-kinh-so-7", "Liệt dây thần kinh số 7", ["benh-he-than-kinh-tam-than__4-buoc-chua-liet-day-than-kinh-so-7"]),
+    ("tam-than-phan-liet", "Tâm thần phân liệt (kém trí nhớ)", ["benh-he-than-kinh-tam-than__4-buoc-tu-chua-tam-than-phan-liet-kem-tri-nho"]),
+    ("say-xe", None, ["benh-he-than-kinh-tam-than__bi-kip-chong-say-xe-doc-xong-la-het-chong-mat-ngay"]),
+    ("mat-ngu", None, ["benh-he-than-kinh-tam-than__dien-chan-chua-mat-ngu-mot-cach-an-toan"]),
+    ("zona", "Zona (giời leo)", ["benh-he-than-kinh-tam-than__meo-don-gian-tri-zona-than-kinh", "benh-nhiem-trung-va-ky-sinh-trung__2-buoc-chua-benh-zona-than-kinh"]),
+    ("suyen", "Suyễn (hen phế quản)", ["benh-phoi__4-buoc-dien-chan-chua-suyen-han", "benh-phoi__chua-hen-phe-quan-bang-dien-chan"]),
+    ("tri", "Trĩ", ["benh-ruot-gia-ruot-non__2-buoc-don-gian-tu-chua-tri"]),
+    ("tieu-chay", "Tiêu chảy", ["benh-ruot-gia-ruot-non__4-buoc-dien-chan-chua-benh-duong-ruot-tieu-chay"]),
+    ("tao-bon", "Táo bón", ["benh-ruot-gia-ruot-non__4-buoc-dien-chan-tu-khac-phuc-tao-bon"]),
+    ("viem-dai-trang", "Viêm đại tràng mạn", ["benh-ruot-gia-ruot-non__meo-dut-viem-dai-trang-man-tinh-dong-ung-vi-dieu"]),
+    ("bi-tieu", "Bí tiểu", ["benh-than-bang-quang__3-buoc-dien-chan-chua-bi-tieu"]),
+    ("suy-than-soi-than", "Suy thận, sỏi thận", ["benh-than-bang-quang__4-buoc-dien-chan-chua-benh-suy-than-soi-than-truong-nuoc"]),
+    ("tieu-khong-cam", "Tiểu không cầm được", ["benh-than-bang-quang__dien-chan-chua-tieu-khong-cam-duoc"]),
+    ("cam-lanh", None, ["benh-toan-than__3-buoc-chua-cam-lanh-giai-cam"]),
+    ("mo-hoi-trom", "Mồ hôi trộm, mồ hôi toàn thân", ["benh-toan-than__3-buoc-dien-chan-khac-phuc-ra-mo-hoi-trom-mo-hoi-toan-than"]),
+    ("nghien-ma-tuy", "Cắt cơn nghiện ma túy", ["benh-toan-than__5-buoc-cat-con-nghien-ma-tuy"]),
+    ("gai-cot-song-co", "Gai cột sống cổ", ["benh-vung-co-vai-gay__4-buoc-bam-huyet-tu-chua-gai-cot-song-co"]),
+    ("viem-than-kinh-khop-vai", "Viêm thần kinh khớp vai", ["benh-vung-co-vai-gay__5-buoc-chua-viem-than-kinh-khop-vai"]),
+    ("dau-co-vai-canh-tay", "Đau cổ, bả vai, cánh tay không nhấc lên được", ["benh-vung-co-vai-gay__dau-nhuc-kho-co-ba-vai-canh-tay-khong-nhac-len-duoc"]),
+    ("ket-khop-vai", None, ["benh-vung-co-vai-gay__dien-chan-chua-dau-khop-vai"]),
+    ("tien-tai-bien", "Tiền tai biến mạch máu não", ["benh-vung-dau__5-buoc-dien-chan-chua-tien-tai-bien-mach-mau-nao"]),
+    ("nhuc-dau", None, ["benh-vung-dau__dien-chan-dau-dau-nhu-bua-bo"]),
+    ("stress", "Stress – căng thẳng thần kinh", ["benh-vung-dau__stress-cang-thang-than-kinh"]),
+    ("roi-loan-tien-dinh", "Rối loạn tiền đình – chóng mặt", ["benh-vung-dau__tu-chua-roi-loan-tien-dinh-chong-mat-don-gian"]),
+    ("viem-hong-hat", "Viêm họng hạt, viêm phế quản", ["benh-vung-hong__3-buoc-chua-viem-hong-hat-va-viem-phe-quan"]),
+    ("ngu-ngay", "Ngủ ngáy", ["benh-vung-hong__3-buoc-dien-chan-chua-ngu-ngay"]),
+    ("nac-cut", "Nấc cụt", ["benh-vung-hong__3-meo-chua-nac-cut-don-gian"]),
+    ("viem-hong-cap", "Viêm họng cấp", ["benh-vung-hong__tu-chua-viem-hong-cap-bang-dien-chan"]),
+    ("mat-mang-mong", "Mắt màng mộng", ["benh-vung-mat__3-ngay-bam-dien-chan-het-mat-mang-mong"]),
+    ("mat-nuoc-mat-song", "Chảy nước mắt sống, sụp mí, lẹo, cườm", ["benh-vung-mat__chay-nuoc-mat-song-sup-mi-leo-mat-cuom-nuoc-cuom-kho", "benh-vung-mat__tuyet-chieu-dien-chan-chua-chay-nuoc-mat-song"]),
+    ("benh-ve-mat", "Chăm sóc mắt, cải thiện thị lực", ["benh-vung-mat__dien-chan-cham-soc-cac-benh-ve-mat-cai-thien-thi-luc"]),
+    ("leo-mat", "Lẹo (chắp) mắt", ["benh-vung-mat__huong-dan-chua-leo-chap-mat-don-gian-dien-chan"]),
+    ("u-tai-tai-diec", "Ù tai, mủ lỗ tai, tai điếc", ["benh-vung-tai__3-buoc-chua-u-mu-lo-tai-tai-diec"]),
+    ("lanh-cam", "Lãnh cảm", ["bo-phan-sinh-duc__2-buoc-dien-chan-khac-phuc-lanh-cam"]),
+    ("dau-bung-kinh", None, ["bo-phan-sinh-duc__3-buoc-dien-chan-chua-dau-bung-kinh"]),
+    ("tac-voi-trung", "Tắc vòi trứng, u nang buồng trứng", ["bo-phan-sinh-duc__3-buoc-dien-chan-chua-tac-voi-trung", "bo-phan-sinh-duc__u-nang-buon-trung-tac-voi-trung"]),
+    ("rong-kinh", None, ["bo-phan-sinh-duc__3-buoc-dien-jchaanr-chua-rong-kinh-be-kinh", "bo-phan-sinh-duc__dien-chan-khac-phuc-rong-kinh"]),
+    ("yeu-sinh-ly", None, ["bo-phan-sinh-duc__4-buoc-chua-yeu-sinh-ly-liet-duong"]),
+    ("u-cung", None, ["bo-phan-sinh-duc__4-buoc-dien-chan-chua-u-xo-tu-cung"]),
+    ("gai-khop-goi", "Gai khớp gối", ["chan-dui-nhuong-chan-ban-chan__2-buoc-tu-chua-gai-khop-goi-bang-dien-chan"]),
+    ("gai-got-chan", "Gai gót chân", ["chan-dui-nhuong-chan-ban-chan__3-cach-dien-chan-tu-chua-gai-got-chan", "chan-dui-nhuong-chan-ban-chan__5-buoc-de-chua-gai-got-chan"]),
+    ("viem-than-kinh-bap-chan", "Viêm thần kinh bắp chân", ["chan-dui-nhuong-chan-ban-chan__5-buoc-dien-chan-viem-than-kinh-bap-chan"]),
+    ("dau-khop-goi-thap-khop-goi", None, ["chan-dui-nhuong-chan-ban-chan__chua-dau-dau-goi-do-viem-phong-thap"]),
+    ("khop-hang", "Viêm đau khớp háng", ["chan-dui-nhuong-chan-ban-chan__dien-chan-chua-viem-than-kinh-khop-hang", "chan-dui-nhuong-chan-ban-chan__tu-chua-viem-dau-khop-hang"]),
+    ("tim-dap-nhanh", "Tim đập nhanh", ["he-tim-mach-tuan-hoan-mau__2-meo-don-gian-tu-chua-tim-dap-nhanh"]),
+    ("viem-than-kinh-lien-suon", "Viêm thần kinh liên sườn", ["he-tim-mach-tuan-hoan-mau__3-buoc-tu-khac-phuc-viem-than-kinh-lien-suon"]),
+    ("ho-hep-van-tim", "Hở, hẹp van tim", ["he-tim-mach-tuan-hoan-mau__4-buoc-dien-chan-chua-ho-hep-van-dong-mach-chu", "he-tim-mach-tuan-hoan-mau__4-buoc-tu-chua-ho-hep-van-tim"]),
+    ("mo-mau", "Mỡ máu", ["he-tim-mach-tuan-hoan-mau__5-buoc-dien-chan-chua-mo-mau"]),
+    ("con-cao-huyet-ap", None, ["he-tim-mach-tuan-hoan-mau__phac-do-ha-huyet-ap-cao-dot-bien"]),
+    ("gai-cot-song-lung", "Gai cột sống lưng", ["lung-mong-cot-song-lung__3-buoc-bam-huyet-chua-gai-cot-song-lung"]),
+    ("dau-rang-viem-loi", "Đau răng, viêm lợi", ["mieng-luoi-rang-ham__3-buoc-chua-dau-rang-viem-loi"]),
+    ("sai-quai-ham", "Sái quai hàm", ["mieng-luoi-rang-ham__3-buoc-dien-chan-chua-sai-quai-ham"]),
+    ("lo-mieng", "Lở miệng, nhiệt miệng", ["mieng-luoi-rang-ham__5-buoc-dien-chan-chua-lo-mieng-nhiet-mieng"]),
+]
+
+DETAIL_JUNK = ("Top 55 dụng cụ", "Giảm sốc 400k", "BÀI VIẾT LIÊN QUAN", "Bài viết liên quan", "Chia sẻ", "Bình luận", "Để lại")
+
+
+def parse_detail_file(stem, valid):
+    path = os.path.join(DETAIL_DIR, stem + ".txt")
+    raw = unicodedata.normalize("NFC", open(path, encoding="utf-8").read())
+    lines = raw.split("\n")
+    title = lines[0].replace("TITLE:", "").strip()
+    url = lines[1].replace("URL:", "").strip()
+    body = [l.strip() for l in lines[3:] if l.strip()]
+    clean = []
+    for l in body:
+        if any(l.startswith(j) for j in DETAIL_JUNK):
+            continue
+        if l.startswith("[img]") or l == title:
+            continue
+        clean.append(l)
+    author = ""
+    if clean:
+        last = clean[-1]
+        if len(last) <= 28 and not re.search(r"\d", last) and last[-1] not in ".:;," and not last.startswith(("-", "*", "•", "#")):
+            author = clean[-1]
+            clean = clean[:-1]
+    blocks = []
+    for l in clean:
+        l = re.sub(r"\s+", " ", l).strip()
+        if not l:
+            continue
+        if l.startswith("### "):
+            blocks.append(dict(t="h3", v=_cap_first(l[4:].strip())))
+            continue
+        if re.match(r"^\*?\s*(Chú ý|Lưu ý|Ghi chú|Cách chữa|Cách làm|Các bước|Thực hiện|Kiêng|Cữ|Nên|Đối tượng)\b", l, re.I) and len(l) < 96 and re.search(r"[:：]\s*$", l):
+            blocks.append(dict(t="h3", v=l.lstrip("* ").strip()))
+            continue
+        m = re.match(r"^(\d{1,2})\s*[/.)]\s*(\S.*)$", l)
+        if m and not re.match(r"^\d+\s*-\s*\d", l):
+            blocks.append(dict(t="step", n=int(m.group(1)), v=m.group(2)))
+            continue
+        if re.match(r"^[\*\-•]\s+\S", l):
+            blocks.append(dict(t="li", v=re.sub(r"^[\*\-•]\s+", "", l)))
+            continue
+        letters = re.sub(r"[^A-Za-zÀ-ỹ]", "", l)
+        if letters and letters == letters.upper() and 6 <= len(l) <= 70 and len(l.split()) <= 10:
+            blocks.append(dict(t="h3", v=_cap_first(l)))
+            continue
+        blocks.append(dict(t="p", v=l))
+    alltext = " ".join(b["v"] for b in blocks)
+    pts = ids_from_text(alltext, valid)
+    return dict(title=title, url=url, author=author, blocks=blocks, pts=pts)
+
+
+def build_detailed(valid):
+    out = []
+    for key, name, files in DETAIL_MAP:
+        for stem in files:
+            if not os.path.exists(os.path.join(DETAIL_DIR, stem + ".txt")):
+                print("  !! missing detail file", stem)
+                continue
+            d = parse_detail_file(stem, valid)
+            out.append(dict(id=stem, cond=key, title=d["title"], author=d["author"], url=d["url"], blocks=d["blocks"], pts=d["pts"]))
+    print("  detailed protocols:", len(out), "conditions targeted:", len(set(x["cond"] for x in out)))
     return out
 
 
@@ -851,6 +984,41 @@ def build_techniques():
         intro="Tám nguyên tắc tác động không cần huyệt, trích giáo trình Diện Chẩn căn bản của GS.TSKH Bùi Quốc Châu.",
         blocks=_eight_rules_blocks()))
 
+    # --- 42 dai gian thuat (2017) ---
+    f42 = os.path.join(SRC, "extra3", "benh-vung-co-vai-gay__42-dai-gian-thuat-dien-chan.txt")
+    if os.path.exists(f42):
+        raw = unicodedata.normalize("NFC", open(f42, encoding="utf-8").read())
+        l42 = [re.sub(r"\s+", " ", x).strip() for x in raw.split("\n")]
+        l42 = [x for x in l42 if x and not x.startswith(("TITLE:", "URL:", "CAT:", "Top 55", "[img]"))]
+        heads, items42, intro42 = [], [], []
+        cur = None
+        for x in l42:
+            if x.startswith("### "):
+                x = x[4:].strip()
+                m = re.match(r"^([A-D])\.\s*(Cụm.+)$", x)
+                if m:
+                    cur = dict(n=m.group(1) + ". " + m.group(2).strip(), items=[])
+                    items42.append(cur)
+                continue
+            m = re.match(r"^([A-D])\.\s*(Cụm.+)$", x)
+            if m:
+                cur = dict(n=m.group(1) + ". " + m.group(2).strip(), items=[])
+                items42.append(cur)
+                continue
+            m = re.match(r"^(\d{1,2})\s*[.)]\s*(.+)$", x)
+            if m and cur is not None:
+                cur["items"].append(dict(n=int(m.group(1)), v=m.group(2).strip()))
+                continue
+            if cur is None and len(x) > 60:
+                intro42.append(x)
+            elif cur is not None and not re.match(r"^\d", x) and cur["items"] and len(x) > 25 and len(x) < 400:
+                cur["items"][-1]["v"] += " " + x
+        total42 = sum(len(g["items"]) for g in items42)
+        print("  42 gian thuat groups:", len(items42), "items:", total42)
+        if total42 >= 30:
+            techs.append(dict(key="gian-thuat-42", name="42 đại giản thuật (2017)", sub="Bản cập nhật khóa Diện Chẩn 143/2017 – chia 2 cụm",
+                              intro=(" ".join(intro42))[:560], groups=items42, blocks=[]))
+
     print("  techniques:", [(t["key"], len(t.get("blocks", [])), len(t.get("items", []))) for t in techs])
     return techs
 
@@ -927,6 +1095,12 @@ def build_guides():
                               dict(t="li", v="6. Thuyết Biến dạng"),
                               dict(t="li", v="7. Thuyết Đồng ứng"),
                               dict(t="li", v="8. Thuyết Giao thoa")]))
+
+    # Dong ung (Ly Khoa – dienchanviet.com)
+    p = cut_tail(split_paras(read_txt("dong-ung-trong-dien-chan")))
+    if p and p[-1] and len(p[-1]) < 22:
+        p = p[:-1]
+    pages.append(dict(key="dong-ung", name="Đồng ứng trong Diện Chẩn", sub="Đồng thanh tương ứng – đồng khí tương cầu", blocks=smart_blocks(p)))
     return pages
 
 
@@ -1017,7 +1191,40 @@ def build_diagrams():
     out.append(dict(key="bach-huyet", name="6 vùng phản chiếu hệ bạch huyết", sub="Gạch 6 vùng phản chiếu – hỗ trợ điều trị",
                     intro="Theo thuyết Phản chiếu của Diện Chẩn, hệ Bạch huyết phản chiếu trên gương mặt trong 6 khu vực. Tác động trên 6 vùng này nghĩa là tác động đến toàn bộ hệ Bạch huyết.",
                     items=regions, blocks=[dict(t="p", v=x) for x in rest]))
-    print("  diagrams:", [(d["key"], len(d.get("pairs", d.get("items", []))) ) for d in out])
+
+    # --- nao bo ---
+    out.append(dict(key="nao-bo", name="Đồ hình phản chiếu não bộ", sub="Hai bên trán, sơn căn – ấn đường, trên ấn đường và sống mũi",
+                    intro="Bốn vùng trên trán – ấn đường – sống mũi phản chiếu não bộ và tủy sống.",
+                    pairs=[dict(n="1", face="Hai bên trán", organ="Bán cầu đại não"),
+                           dict(n="2", face="Vùng sơn căn – ấn đường", organ="Thân não, tiểu não"),
+                           dict(n="3", face="Vùng trên ấn đường", organ="Não trung gian"),
+                           dict(n="4", face="Sống mũi", organ="Tủy sống")], blocks=[]))
+
+    # --- sinh duc nam / nu ---
+    out.append(dict(key="sinh-duc", name="Đồ hình hệ sinh dục nam & nữ", sub="Lông mày, ổ mắt, sống mũi, lỗ mũi phản chiếu cơ quan sinh dục",
+                    intro="Đồ hình phản chiếu hệ thống sinh dục nam và nữ trên mặt.",
+                    groups=[dict(name="Nam", face=["Viền lông mày", "Ổ mắt", "Nguyên lỗ mũi"],
+                                 body="Ống dẫn tiểu · Bàng quang · Bộ phận sinh dục"),
+                            dict(name="Nữ", face=["Lông mày", "Ổ mắt", "Giữa hai lông mày", "Sống mũi", "Lỗ mũi"],
+                                 body="Vòi trứng · Buồng trứng · Đáy tử cung · Tử cung · Âm hộ")], blocks=[]))
+
+    # --- dong ung ---
+    out.append(dict(key="dong-ung", name="Đồ hình đồng ứng", sub="Đồng thanh tương ứng – đồng khí tương cầu: bàn tay, ngón tay và các bộ phận tương ứng",
+                    intro="Thân thể có nhiều bộ phận có tính chất và hình dáng tương tự nhau (sống mũi – sống lưng, cổ tay – cổ họng, bàn tay – bàn chân…). Từ nguyên lý Đồng ứng, GS.TSKH Bùi Quốc Châu xây dựng một kỹ thuật chữa bệnh không dùng thuốc: tác động lên bộ phận này để điều chỉnh bộ phận tương ứng.",
+                    corr=[
+                        dict(a="Sống mũi", b="Sống lưng", note="Đau thắt lưng: tác động đầu mũi / sống mũi (thử nghiệm đầu tiên ngày 26/3/1980); đau lưng có thể gạch sống mũi, mang tai."),
+                        dict(a="Cổ tay", b="Cổ họng", note="Đồng âm trong tiếng Việt: cùng là “cổ”."),
+                        dict(a="Bàn tay", b="Bàn chân", note="Đồng hình – đồng âm: cùng là “bàn”."),
+                        dict(a="Đầu ngón tay", b="Đầu", note="Đau đầu: ấn sinh huyệt hoặc hơ ngải cứu ở đầu các ngón tay (thường dùng ngón giữa)."),
+                        dict(a="Các khớp ngón tay", b="Khớp vai & khớp gối", note="Đau vai, đau khớp gối: tác động vào các khớp ngón tay."),
+                        dict(a="Bàn tay úp", b="Não bộ", note="Hơ ngải cứu trên lưng bàn tay có tác dụng tốt đến tuần hoàn máu não."),
+                        dict(a="Nắm tay giơ ngón cái", b="Trái tim", note="Mở ra – nắm lại bàn tay tác động tốt đến nhịp tim, hỗ trợ hạ huyết áp."),
+                        dict(a="Hai tai", b="Thận", note="Muốn làm ấm Thận thì chà xát hai tai (đồng hình)."),
+                        dict(a="Ngón chân cái", b="Đầu – cổ họng", note="Đau họng: ấn điểm đau dưới khớp ngón chân cái cho đến khi hết đau."),
+                        dict(a="Đầu ngón tay giữa", b="Đỉnh đầu", note="Đau trên đỉnh đầu: ấn đầu ngón tay giữa."),
+                        dict(a="Các “sống” trên cơ thể (sống mũi, sống tay, sống chân, sống đầu, sống trán…)", b="Cột sống lưng", note="Đồng âm: cạo, gõ dọc các “sống” để chữa đau lưng, đau cột sống."),
+                    ], blocks=[]))
+    print("  diagrams:", [(d["key"], len(d.get("pairs", d.get("items", d.get("corr", []))))) for d in out])
     return out
 
 
@@ -1072,6 +1279,21 @@ def main():
                 c["name"] = a["title"]
         else:
             conds.append(dict(key=a["key"], name=a["title"], alt=[], groups=[], notes=[], letter=strip_acc(a["title"])[0].upper(), article=a["key"]))
+    conds.sort(key=lambda c: strip_acc(c["name"]).lower())
+
+    print("== detailed protocols")
+    details = build_detailed(valid)
+    by_key = {c["key"]: c for c in conds}
+    detail_names = {k: nm for k, nm, _ in DETAIL_MAP}
+    for d in details:
+        c = by_key.get(d["cond"])
+        if c is None:
+            nm = detail_names.get(d["cond"]) or d["title"]
+            c = dict(key=d["cond"], name=nm, alt=[], groups=[], notes=[], letter=nm.strip()[:1].upper() or "#")
+            conds.append(c)
+            by_key[d["cond"]] = c
+        c.setdefault("details", []).append(d["id"])
+    # merge detail point ids into the condition key set (for nothing else than completeness)
     conds.sort(key=lambda c: strip_acc(c["name"]).lower())
 
     # attach see-also
@@ -1198,18 +1420,27 @@ def main():
     out_points.sort(key=lambda p: p["id"])
 
     # conditions index: which conditions use each point
+    dmap = {d["id"]: d for d in details}
     use = {}
     for c in conds:
         ids = set()
         for g in c["groups"]:
             for v in g["variants"]:
                 ids.update(v["pts"])
+        for did in c.get("details", []):
+            ids.update(dmap[did]["pts"])
+        c["npts"] = len(ids)
         for pid in ids:
             use.setdefault(pid, []).append(c["key"])
+
+    techs = build_techniques()
+    diagrams = build_diagrams()
+    guides = build_guides()
+
     meta = dict(
         source=SOURCE_NOTE,
         sourceUrl="https://dienchanviet.com/",
-        built="2026-12-29",
+        built="2026-12-30",
         counts=dict(
             points=sum(1 for p in out_points if not p.get("ref")),
             front=sum(1 for p in out_points if p["side"] == "front"),
@@ -1218,6 +1449,11 @@ def main():
             main=sum(1 for p in out_points if p.get("main")),
             conditions=len(conds),
             articles=len(arts),
+            detailed=len(details),
+            detailConditions=len(set(d["cond"] for d in details)),
+            diagrams=len(diagrams),
+            techniques=len(techs),
+            guides=len(guides),
             partGroups=len(classify["parts"]),
             parts=sum(len(g["items"]) for g in classify["parts"]),
             effects=len(classify["effects"]),
@@ -1242,9 +1478,10 @@ def main():
     write_js("classify.js", "classify", classify)
     write_js("conditions.js", "conditions", conds)
     write_js("articles.js", "articles", arts)
-    write_js("content.js", "techniques", build_techniques())
-    write_js("diagrams.js", "diagrams", build_diagrams())
-    write_js("guides.js", "guides", build_guides())
+    write_js("detail.js", "detailed", details)
+    write_js("content.js", "techniques", techs)
+    write_js("diagrams.js", "diagrams", diagrams)
+    write_js("guides.js", "guides", guides)
     write_js("meta.js", "meta", meta)
 
     # also an index of which conditions use each point (for point pages)

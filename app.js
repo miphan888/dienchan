@@ -1,21 +1,24 @@
-/* Diện Chẩn — Sổ tay huyệt diện chẩn & phác đồ (vanilla JS, offline) */
+/* Diện Chẩn — Sổ tay huyệt diện chẩn & phác đồ (vanilla JS, offline)
+   Style: Team light paper — #f5f5f7 canvas, white cards, graphite type, Tesla red accent, 56px bar, 12px radius. */
 (function () {
   'use strict';
 
   // ------------------------------------------------------------------ data
   var P = window.DC.points, CL = DC.classify, CD = DC.conditions, ART = DC.articles || [],
-      TEC = DC.techniques || [], DIA = DC.diagrams || [], GUI = DC.guides || [], META = DC.meta, USES = DC.uses || {};
-  var byId = {}, condByKey = {}, artByKey = {}, tecByKey = {}, diaByKey = {}, guiByKey = {}, partByKey = {};
+      TEC = DC.techniques || [], DIA = DC.diagrams || [], GUI = DC.guides || [], META = DC.meta, USES = DC.uses || {},
+      DET = window.DC.detailed || [], ARTS = window.DC_ART || {};
+  var byId = {}, condByKey = {}, artByKey = {}, tecByKey = {}, diaByKey = {}, guiByKey = {}, detByKey = {};
   P.forEach(function (p) { byId[p.id] = p; });
   CD.forEach(function (c) { condByKey[c.key] = c; });
   ART.forEach(function (a) { artByKey[a.key] = a; });
   TEC.forEach(function (t) { tecByKey[t.key] = t; });
   DIA.forEach(function (d) { diaByKey[d.key] = d; });
   GUI.forEach(function (g) { guiByKey[g.key] = g; });
-  var PTABLE = P.filter(function (p) { return !p.ref; });
+  DET.forEach(function (d) { detByKey[d.id] = d; });
   var zones = META.zones, zoneName = {};
   zones.forEach(function (z) { zoneName[z.k] = z.n; });
   var GF = DC_FACE.grid;
+  var TABS = [['map', '', 'Bản đồ'], ['huyet', 'huyet', 'Huyệt'], ['phac-do', 'phac-do', 'Phác đồ'], ['ky-thuat', 'ky-thuat', 'Kỹ thuật'], ['do-hinh', 'do-hinh', 'Đồ hình'], ['co-so', 'co-so', 'Cơ sở']];
 
   // ------------------------------------------------------------------ utils
   function $(s, r) { return (r || document).querySelector(s); }
@@ -32,12 +35,11 @@
   function uniq(a) { var o = [], s = {}; a.forEach(function (x) { if (!s[x]) { s[x] = 1; o.push(x); } }); return o; }
   function cls(a) { return a ? ' ' + a : ''; }
   function ic(name, c) { return '<svg class="ic' + cls(c) + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[name] || '') + '</svg>'; }
+  function go(href) { if (location.hash === href) route(); else location.hash = href; }
 
   var IC = {
     search: '<circle cx="11" cy="11" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.6 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     back: '<path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
-    sun: '<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-    moon: '<path d="M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
     map: '<path d="M12 21s6.8-6.2 6.8-11.3A6.8 6.8 0 0 0 5.2 9.7C5.2 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="9.6" r="2.5" fill="currentColor"/>',
     pin: '<path d="M12 21s6.8-6.2 6.8-11.3A6.8 6.8 0 0 0 5.2 9.7C5.2 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="9.6" r="2.5" fill="currentColor"/>',
     huyet: '<circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
@@ -53,44 +55,50 @@
     close: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
     chev: '<path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
     shield: '<path d="M12 21c4.6-2.2 6.6-5.4 6.6-9.6V6.2L12 3.4 5.4 6.2v5.2C5.4 15.6 7.4 18.8 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2.2 2.2L15 10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
-    layers: '<path d="m12 3.6 8.6 4.6L12 12.8 3.4 8.2 12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.8 12.2 8.2 4.4 8.2-4.4M3.8 16l8.2 4.4 8.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+    layers: '<path d="m12 3.6 8.6 4.6L12 12.8 3.4 8.2 12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.8 12.2 8.2 4.4 8.2-4.4M3.8 16l8.2 4.4 8.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    hand: '<path d="M8.2 12.6V4.6a1.6 1.6 0 0 1 3.2 0v6.2M11.4 10.4V3.4a1.6 1.6 0 0 1 3.2 0v7.2M14.6 11V4.8a1.6 1.6 0 0 1 3.2 0V14a6 6 0 0 1-6 6h-.9a5 5 0 0 1-4-2l-3.2-4.3a1.6 1.6 0 0 1 2.5-2l1.9 1.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    spine: '<path d="M12 3.6c-0 0-3.4 3.6-3.4 6.4v4.4c0 2.4-1.6 3.4-1.6 3.4M12 3.6c0 0 3.4 3.6 3.4 6.4v4.4c0 2.4 1.6 3.4 1.6 3.4" fill="none" stroke="currentColor" stroke-width="0"/>'
   };
 
-  var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d23a2a"/><stop offset="1" stop-color="#9e1f14"/></linearGradient></defs><circle cx="20" cy="17.2" r="7.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-opacity=".92"/><circle cx="20" cy="17.2" r="1.9" fill="#fff"/><path d="M20 5.4v3M20 26v3M10.4 17.2h2.6M27 17.2h2.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".92"/><path d="M13.6 30.3c1.9 1.5 4 2.3 6.4 2.3s4.5-.8 6.4-2.3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".8"/></svg>';
+  var LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ee3a52"/><stop offset="1" stop-color="#c4122b"/></linearGradient></defs><circle cx="20" cy="17.2" r="7.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-opacity=".95"/><circle cx="20" cy="17.2" r="1.9" fill="#fff"/><path d="M20 5.4v3M20 26v3M10.4 17.2h2.6M27 17.2h2.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".95"/><path d="M13.6 30.3c1.9 1.5 4 2.3 6.4 2.3s4.5-.8 6.4-2.3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".85"/></svg>';
 
   // ------------------------------------------------------------------ state
-  var THEME_KEY = 'dienchan_theme';
   var S = {
-    theme: localStorage.getItem(THEME_KEY) || 'light',
-    huyet: { zone: 'all', q: '', onlyMain: false },
-    phac: { letter: 'all', q: '' },
+    huyet: { zone: 'all', q: '' },
+    phac: { letter: 'all', q: '', detail: false },
     phanloai: { tab: 'bo-phan', q: '' }
   };
 
-  function applyTheme(t) {
-    S.theme = t === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', S.theme);
-    localStorage.setItem(THEME_KEY, S.theme);
-    var m = $('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', S.theme === 'dark' ? '#14110e' : '#f6f1e7');
-  }
-
   // ------------------------------------------------------------------ indexes
-  var pcls = {};   // point id -> {parts, effects, sensations}
+  var pcls = {};
   function pcl(id) { return pcls[id] || (pcls[id] = { parts: [], effects: [], sensations: [] }); }
   CL.parts.forEach(function (g) {
     g.items.forEach(function (it) {
-      it.pts.forEach(function (id) {
-        pcl(id).parts.push({ g: g.g, n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts });
-      });
+      it.pts.forEach(function (id) { pcl(id).parts.push({ g: g.g, n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts }); });
     });
   });
-  CL.effects.forEach(function (it) {
-    it.pts.forEach(function (id) { pcl(id).effects.push({ n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts }); });
+  CL.effects.forEach(function (it) { it.pts.forEach(function (id) { pcl(id).effects.push({ n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts }); }); });
+  CL.sensations.forEach(function (it) { it.pts.forEach(function (id) { pcl(id).sensations.push({ n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts }); }); });
+
+  // condition point sets + related conditions (shared points)
+  var condPts = {}, RELATED_C = {};
+  CD.forEach(function (c) {
+    var s = {};
+    c.groups.forEach(function (g) { g.variants.forEach(function (v) { v.pts.forEach(function (id) { s[id] = 1; }); }); });
+    (c.details || []).forEach(function (d) { (detByKey[d] ? detByKey[d].pts : []).forEach(function (id) { s[id] = 1; }); });
+    condPts[c.key] = s;
   });
-  CL.sensations.forEach(function (it) {
-    it.pts.forEach(function (id) { pcl(id).sensations.push({ n: it.n, main: it.main.indexOf(id) >= 0, pts: it.pts }); });
+  CD.forEach(function (a, ai) {
+    for (var bi = ai + 1; bi < CD.length; bi++) {
+      var b = CD[bi], n = 0;
+      for (var k in condPts[a.key]) if (condPts[b.key][k]) n++;
+      if (n >= 3) {
+        (RELATED_C[a.key] = RELATED_C[a.key] || []).push([b.key, n]);
+        (RELATED_C[b.key] = RELATED_C[b.key] || []).push([a.key, n]);
+      }
+    }
   });
+  Object.keys(RELATED_C).forEach(function (k) { RELATED_C[k].sort(function (x, y) { return y[1] - x[1]; }); RELATED_C[k] = RELATED_C[k].slice(0, 8); });
 
   var INDEX = [];
   function addIndex(it) { it.ntitle = norm(it.title); it.ntext = norm(it.title + ' ' + (it.sub || '') + ' ' + (it.kw || '')); INDEX.push(it); }
@@ -105,7 +113,12 @@
   CD.forEach(function (c) {
     var nv = c.groups.reduce(function (n, g) { return n + g.variants.length; }, 0);
     var srcs = c.groups.map(function (g) { return g.src; }).join(' ');
-    addIndex({ ty: 'phac', key: c.key, title: c.name, sub: 'Phác đồ' + (c.article ? ' · có bài giảng' : '') + (nv ? ' · ' + nv + ' bộ huyệt' : ''), kw: (c.alt || []).join(' ') + ' ' + srcs + ' ' + (c.groups.map(function (g) { return g.variants.map(function (v) { return (v.text || ''); }).join(' '); }).join(' ')), href: '#/phac-do/' + c.key });
+    var dt = (c.details || []).map(function (d) { return detByKey[d] ? detByKey[d].title : ''; }).join(' ');
+    var sub = 'Phác đồ';
+    if (c.article) sub += ' · bài giảng';
+    if (c.details && c.details.length) sub += ' · ' + c.details.length + ' phác đồ chi tiết';
+    if (nv) sub += ' · ' + nv + ' bộ huyệt';
+    addIndex({ ty: 'phac', key: c.key, title: c.name, sub: sub, kw: (c.alt || []).join(' ') + ' ' + srcs + ' ' + dt + ' ' + (c.groups.map(function (g) { return g.variants.map(function (v) { return (v.text || ''); }).join(' '); }).join(' ')), href: '#/phac-do/' + c.key });
   });
   CL.parts.forEach(function (g) {
     g.items.forEach(function (it) {
@@ -116,7 +129,7 @@
   CL.sensations.forEach(function (it) { addIndex({ ty: 'bo', key: it.n, title: it.n, sub: 'Cảm giác · ' + it.pts.length + ' huyệt', kw: 'cam giac ' + it.pts.join(' '), href: '#/phan-loai?tab=cam-giac&q=' + encodeURIComponent(it.n) }); });
   TEC.forEach(function (t) { addIndex({ ty: 'kt', key: t.key, title: t.name, sub: 'Kỹ thuật', kw: t.sub, href: '#/ky-thuat/' + t.key }); });
   GUI.forEach(function (g) { addIndex({ ty: 'cs', key: g.key, title: g.name, sub: 'Cơ sở', kw: g.sub, href: '#/co-so/' + g.key }); });
-  DIA.forEach(function (d) { addIndex({ ty: 'dh', key: d.key, title: d.name, sub: 'Đồ hình', kw: d.sub, href: '#/do-hinh/' + d.key }); });
+  DIA.forEach(function (d) { addIndex({ ty: 'dh', key: d.key, title: d.name, sub: 'Đồ hình · ' + (d.sub || ''), kw: d.sub, href: '#/do-hinh/' + d.key }); });
 
   function search(q, limit) {
     var nq = norm(q);
@@ -155,6 +168,7 @@
 
   var QUICK = ['mat-ngu', 'nhuc-dau', 'dau-da-day', 'tang-huyet-ap', 'cam-mao', 'kiet-ly', 'viem-xoang', 'dau-ba-vai-dau-vai', 'bo-thang', 'an-than'];
   var QUICK_PTS = [26, 127, 19, 50, 37, 3, 51, 61, 87, 0];
+  var TYPE_LABEL = { huyet: 'Huyệt', phac: 'Phác đồ', bo: 'Bảng phân loại', kt: 'Kỹ thuật', cs: 'Cơ sở', dh: 'Đồ hình' };
 
   // ------------------------------------------------------------------ search UI
   var SUGS = [];
@@ -167,8 +181,7 @@
     return '<button type="button" class="sug" data-i="' + idx + '">' + sugIcon(it) +
       '<span class="sug-b"><span class="sug-t">' + esc(it.title) + '</span><span class="sug-s">' + esc(it.sub || '') + '</span></span></button>';
   }
-  function fillSugs(box, q, opts) {
-    opts = opts || {};
+  function fillSugs(box, q) {
     var html = '';
     if (!norm(q)) {
       html += '<div class="sug-h">Phác đồ thường gặp</div><div class="sug-chips">';
@@ -176,62 +189,48 @@
       html += '</div><div class="sug-h">Huyệt thường dùng</div><div class="sug-chips">';
       QUICK_PTS.forEach(function (id) { html += '<button type="button" class="qchip" data-pt="' + id + '">Huyệt ' + id + '</button>'; });
       html += '</div>';
-      box.innerHTML = html;
-      SUGS = [];
-      box.hidden = false;
+      box.innerHTML = html; SUGS = []; box.hidden = false;
       return;
     }
     var res = search(q, 24);
     SUGS = res;
     if (!res.length) {
       box.innerHTML = '<div class="sug-empty">Không tìm thấy “' + esc(q) + '”. Thử số huyệt (vd 127) hoặc tên bệnh (vd mất ngủ).</div>';
-      box.hidden = false;
-      return;
+      box.hidden = false; return;
     }
-    var groups = { huyet: 'Huyệt', phac: 'Phác đồ', bo: 'Bảng phân loại', kt: 'Kỹ thuật', cs: 'Cơ sở', dh: 'Đồ hình' };
     var byTy = {};
     res.forEach(function (it, i) { it._idx = i; (byTy[it.ty] = byTy[it.ty] || []).push(it); });
     orderByType(byTy).forEach(function (ty) {
-      if (!byTy[ty]) return;
-      html += '<div class="sug-h">' + groups[ty] + '</div><div class="sug-g">';
+      html += '<div class="sug-h">' + TYPE_LABEL[ty] + '</div><div class="sug-g">';
       byTy[ty].forEach(function (it) { html += sugRow(it, it._idx); });
       html += '</div>';
     });
     if (res.length >= 6) html += '<button type="button" class="sug-all" data-href="#/tim?q=' + encodeURIComponent(q) + '">Xem tất cả kết quả ' + ic('chev') + '</button>';
-    box.innerHTML = html;
-    box.hidden = false;
+    box.innerHTML = html; box.hidden = false;
   }
   function bindSugBox(box, input, pick) {
-    input.addEventListener('input', function () { fillSugs(box, input.value, {}); var clr = $('#' + input.id + 'Clr'); if (clr) clr.hidden = !input.value; });
-    input.addEventListener('focus', function () { fillSugs(box, input.value, {}); });
+    input.addEventListener('input', function () {
+      fillSugs(box, input.value);
+      var clr = $('#' + input.id + 'Clr'); if (clr) clr.hidden = !input.value;
+    });
+    input.addEventListener('focus', function () { fillSugs(box, input.value); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { box.hidden = true; input.blur(); } });
     box.addEventListener('click', function (e) {
-      var q = e.target.closest('.qchip'); if (q) { if (q.dataset.href) go(q.dataset.href); else if (q.dataset.pt) pick({ ty: 'huyet', key: +q.dataset.pt, sel: true }, input); return; }
+      var q = e.target.closest('.qchip'); if (q) { if (q.dataset.href) go(q.dataset.href); else if (q.dataset.pt) pick({ ty: 'huyet', key: +q.dataset.pt }, input); return; }
       var all = e.target.closest('.sug-all'); if (all) { go(all.dataset.href); return; }
       var row = e.target.closest('.sug'); if (row) { var it = SUGS[+row.dataset.i]; if (it) pick(it, input); }
     });
   }
-  function go(href) { if (location.hash === href) route(); else location.hash = href; }
 
-  // ------------------------------------------------------------------ theme + overlay
+  // ------------------------------------------------------------------ overlay search
   function openOverlay() {
-    var ov = $('#searchOv');
-    var input = $('#qOv'), box = $('#sugOv');
-    ov.hidden = false;
-    document.body.classList.add('ov-open');
+    var ov = $('#searchOv'), input = $('#qOv'), box = $('#sugOv');
+    ov.hidden = false; document.body.classList.add('ov-open');
     input.value = '';
-    fillSugs(box, '', {});
+    fillSugs(box, '');
     setTimeout(function () { input.focus(); }, 30);
-    function pick(it) { closeOverlay(); go(it.href); }
-    if (!input._bound) {
-      bindSugBox(box, input, pick);
-      input._bound = true;
-    } else {
-      input._pick = pick;
-    }
-    input._pick = pick;
   }
-  function closeOverlay() { var ov = $('#searchOv'); ov.hidden = true; document.body.classList.remove('ov-open'); }
+  function closeOverlay() { var ov = $('#searchOv'); if (ov) ov.hidden = true; document.body.classList.remove('ov-open'); }
 
   // ------------------------------------------------------------------ map module
   var Map = (function () {
@@ -240,7 +239,7 @@
       mirror: localStorage.getItem('dienchan_mirror') === '1',
       sel: null, hl: [], hlTitle: '', hlKey: ''
     };
-    var svg = null, hoverId = null, dragged = false, lastTap = 0, lastTapX = 0, lastTapY = 0;
+    var svg = null, hoverId = null, dragged = false, lastTap = 0, lastTapX = 0, lastTapY = 0, drag = null;
 
     function g() { return DC_FACE[st.side]; }
     function isZoomed() { var v = st.vb[st.side]; return !!v && v.w < g().w - 1; }
@@ -250,10 +249,7 @@
     function gridLines(side) {
       var out = '';
       if (side === 'front') {
-        for (var r = 0; r <= 12; r++) {
-          var y = GF.rowY0 + r * GF.rowDy;
-          out += '<line x1="90" y1="' + y + '" x2="550" y2="' + y + '"/>';
-        }
+        for (var r = 0; r <= 12; r++) out += '<line x1="90" y1="' + (GF.rowY0 + r * GF.rowDy) + '" x2="550" y2="' + (GF.rowY0 + r * GF.rowDy) + '"/>';
         Object.keys(GF.frontDx).forEach(function (c) {
           var dx = GF.frontDx[c]; if (!dx) return;
           out += '<line x1="' + (GF.cx - dx) + '" y1="84" x2="' + (GF.cx - dx) + '" y2="740"/>';
@@ -267,8 +263,7 @@
     }
     function gridLabels(side) {
       var out = '', xL = side === 'front' ? 82 : 34, xR = side === 'front' ? 558 : 446;
-      var labels = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-      labels.forEach(function (t, i) {
+      ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].forEach(function (t, i) {
         var y = GF.rowY0 + i * GF.rowDy + 5;
         out += '<text class="gl" x="' + xL + '" y="' + y + '" text-anchor="end">' + t + '</text>';
         out += '<text class="gl" x="' + xR + '" y="' + y + '" text-anchor="start">' + t + '</text>';
@@ -280,12 +275,11 @@
         out += '<text class="gl gc" x="' + x + '" y="' + (744 + (i % 2) * 17) + '" text-anchor="middle">' + c + '</text>';
         if (side === 'front') out += '<text class="gl gc" x="' + (2 * GF.cx - x) + '" y="' + (744 + (i % 2) * 17) + '" text-anchor="middle">' + c + '</text>';
       });
-      if (side === 'front') out += '<text class="gl gc" x="' + GF.cx + '" y="744" text-anchor="middle">O</text><text class="gl gc" x="' + GF.cx * 2 - GF.cx + '" y="761" text-anchor="middle"></text>';
       return out;
     }
 
     function pointGroups() {
-      var side = st.side, out = [], arr = [];
+      var side = st.side, arr = [];
       P.forEach(function (p) {
         var coords = side === 'front' ? p.xs : p.ps;
         if (!coords || !coords.length) return;
@@ -293,12 +287,11 @@
         coords.forEach(function (c) {
           var x = side === 'front' && st.mirror ? 2 * GF.cx - c[0] : c[0], y = c[1];
           var cl = 'mp' + (p.main ? ' main' : '') + (hl ? ' hl' : '') + (on ? ' on' : '');
-          arr.push({ ord: on ? 3 : hl ? 2 : 1, html: '<g class="' + cl + '" data-id="' + p.id + '" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ')"><circle class="hit" r="15"/><circle class="ring" r="11"/><circle class="dot" r="4.4"/><text class="lab">' + p.id + '</text></g>' });
+          arr.push({ ord: on ? 3 : hl ? 2 : 1, html: '<g class="' + cl + '" data-id="' + p.id + '" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ')"><circle class="hit" r="15"/><circle class="ring" r="11"/><circle class="dot" r="4.3"/><text class="lab">' + p.id + '</text></g>' });
         });
       });
       arr.sort(function (a, b) { return a.ord - b.ord; });
-      arr.forEach(function (a) { out.push(a.html); });
-      return out.join('');
+      return arr.map(function (a) { return a.html; }).join('');
     }
 
     function buildSvg() {
@@ -311,26 +304,22 @@
         '<g class="pts" id="gPts">' + pointGroups() + '</g>' +
         '</svg>';
     }
-
     function refreshPoints() {
       if (!svg) return;
-      var gp = $('#gPts', svg);
-      if (gp) gp.innerHTML = pointGroups();
+      var gp = $('#gPts', svg); if (gp) gp.innerHTML = pointGroups();
       svg.classList.toggle('has-hl', st.hl.length > 0);
       layoutLabels();
     }
-
     function applyVb() {
       if (!svg) return;
-      var v = curVb();
-      svg.setAttribute('viewBox', vbStr(v));
+      svg.setAttribute('viewBox', vbStr(curVb()));
       var z = isZoomed();
       svg.classList.toggle('zoomed', z);
       svg.style.touchAction = z ? 'none' : 'pan-y';
     }
     function setVb(v) {
       var f = g();
-      if (!v || v.w >= f.w - 1) { st.vb[st.side] = null; }
+      if (!v || v.w >= f.w - 1) st.vb[st.side] = null;
       else {
         v.w = Math.min(f.w, Math.max(f.w * 0.3, v.w));
         v.h = v.w * f.h / f.w;
@@ -338,9 +327,7 @@
         v.y = Math.max(0, Math.min(f.h - v.h, v.y));
         st.vb[st.side] = v;
       }
-      applyVb();
-      syncCtl();
-      layoutLabels();
+      applyVb(); syncCtl(); layoutLabels();
     }
     function zoomAt(fac, ux, uy) {
       var f = g(), v = curVb();
@@ -353,7 +340,7 @@
     function focusPoint(id, zoom) {
       var p = byId[id]; if (!p) return;
       var coords = st.side === 'front' ? p.xs : p.ps;
-      if (!coords || !coords.length) { // try other side
+      if (!coords || !coords.length) {
         if (st.side === 'front' && p.ps.length) { st.side = 'side'; remountKeepVb(); coords = p.ps; }
         else if (st.side === 'side' && p.xs.length) { st.side = 'front'; remountKeepVb(); coords = p.xs; }
         else return;
@@ -365,58 +352,42 @@
 
     function layoutLabels() {
       if (!svg) return;
-      var v = curVb(), f = g(), zoomed = isZoomed();
-      var hlMode = st.hl.length > 0;
+      var v = curVb(), zoomed = isZoomed(), hlMode = st.hl.length > 0;
       var showAll = !hlMode && (st.nums || zoomed);
-      var groups = $$('.mp', svg);
-      var need = [], occ = [];
+      var groups = $$('.mp', svg), need = [], occ = [], placed = [];
       groups.forEach(function (el) {
         var id = +el.dataset.id, p = byId[id];
         var vis = !hlMode || st.hl.indexOf(id) >= 0 || st.sel === id;
         if (!vis) return;
         var x = +el.dataset.x, y = +el.dataset.y;
-        occ.push({ x: x - 5, y: y - 5, w: 10, h: 10, id: id });
-        var on = st.sel === id, hov = hoverId === id, hl = st.hl.indexOf(id) >= 0;
-        if (on || hov || hl || showAll) {
-          need.push({ el: el, id: id, x: x, y: y, pr: on ? 0 : hov ? 1 : hl ? 2 : (p && p.main ? 3 : 4) });
+        occ.push({ x: x - 5, y: y - 5, w: 10, h: 10 });
+        if (st.sel === id || hoverId === id || st.hl.indexOf(id) >= 0 || showAll) {
+          need.push({ el: el, id: id, x: x, y: y, pr: st.sel === id ? 0 : hoverId === id ? 1 : st.hl.indexOf(id) >= 0 ? 2 : (p && p.main ? 3 : 4) });
         }
       });
       need.sort(function (a, b) { return a.pr - b.pr || a.id - b.id; });
       function hit(r) {
-        for (var i = 0; i < occ.length; i++) {
-          var o = occ[i];
-          if (r.x < o.x + o.w + 1.5 && r.x + r.w + 1.5 > o.x && r.y < o.y + o.h + 1 && r.y + r.h + 1 > o.y) return true;
-        }
-        for (var j = 0; j < placed.length; j++) {
-          var o2 = placed[j];
-          if (r.x < o2.x + o2.w + 1 && r.x + r.w + 1 > o2.x && r.y < o2.y + o2.h + 1 && r.y + r.h + 1 > o2.y) return true;
-        }
+        var i, o;
+        for (i = 0; i < occ.length; i++) { o = occ[i]; if (r.x < o.x + o.w + 1.5 && r.x + r.w + 1.5 > o.x && r.y < o.y + o.h + 1 && r.y + r.h + 1 > o.y) return true; }
+        for (i = 0; i < placed.length; i++) { o = placed[i]; if (r.x < o.x + o.w + 1 && r.x + r.w + 1 > o.x && r.y < o.y + o.h + 1 && r.y + r.h + 1 > o.y) return true; }
         return false;
       }
-      var placed = [];
       groups.forEach(function (el) { var t = el.querySelector('.lab'); if (t) t.style.visibility = 'hidden'; });
       need.forEach(function (n) {
         var lab = n.el.querySelector('.lab'); if (!lab) return;
-        var txt = lab.textContent;
-        var tw = 3 + txt.length * 9.5, th = 15;
+        var txt = lab.textContent, tw = 3 + txt.length * 9.5, th = 15;
         var cands = [
-          { x: 6.5, y: -8, a: 'start', tx: 6.5, ty: 4.6 },
-          { x: -6.5 - tw, y: -8, a: 'end', tx: -6.5, ty: 4.6 },
-          { x: -tw / 2, y: -24, a: 'middle', tx: 0, ty: -10.5 },
-          { x: -tw / 2, y: 9, a: 'middle', tx: 0, ty: 21 },
-          { x: 5, y: -21, a: 'start', tx: 5, ty: -8 },
-          { x: -5 - tw, y: -21, a: 'end', tx: -5, ty: -8 },
-          { x: 5, y: 6, a: 'start', tx: 5, ty: 19.5 },
-          { x: -5 - tw, y: 6, a: 'end', tx: -5, ty: 19.5 }
+          { x: 6.5, y: -8, a: 'start', tx: 6.5, ty: 4.6 }, { x: -6.5 - tw, y: -8, a: 'end', tx: -6.5, ty: 4.6 },
+          { x: -tw / 2, y: -24, a: 'middle', tx: 0, ty: -10.5 }, { x: -tw / 2, y: 9, a: 'middle', tx: 0, ty: 21 },
+          { x: 5, y: -21, a: 'start', tx: 5, ty: -8 }, { x: -5 - tw, y: -21, a: 'end', tx: -5, ty: -8 },
+          { x: 5, y: 6, a: 'start', tx: 5, ty: 19.5 }, { x: -5 - tw, y: 6, a: 'end', tx: -5, ty: 19.5 }
         ];
         for (var i = 0; i < cands.length; i++) {
           var c = cands[i], r = { x: n.x + c.x, y: n.y + c.y, w: tw, h: th };
           if (r.x < v.x - 20 || r.y < v.y - 20) continue;
           if (!hit(r)) {
             lab.setAttribute('x', c.tx); lab.setAttribute('y', c.ty); lab.setAttribute('text-anchor', c.a);
-            lab.style.visibility = 'visible';
-            placed.push(r);
-            break;
+            lab.style.visibility = 'visible'; placed.push(r); break;
           }
         }
       });
@@ -426,17 +397,13 @@
       var box = $('#mapSel'); if (!box) return;
       var id = st.sel, p = id != null ? byId[id] : null;
       if (!p) { box.hidden = true; box.innerHTML = ''; return; }
-      var c = pcls[id] || {};
-      var tags = [];
+      var c = pcls[id] || {}, tags = [];
       if (p.main) tags.push('<em class="tag main">Huyệt chính</em>');
-      var nUse = (USES[id] || []).length;
-      var meta = [];
+      var nUse = (USES[id] || []).length, meta = [];
       if (p.ref) meta.push('Chưa có toạ độ trong bảng công khai');
       else {
         meta.push(p.side === 'front' ? 'Mặt chính diện' : 'Bên mặt & tai');
-        meta.push('Ngang ' + p.row);
-        meta.push('Dọc ' + p.col);
-        meta.push(zoneName[p.zone] || '');
+        meta.push('Ngang ' + p.row); meta.push('Dọc ' + p.col); meta.push(zoneName[p.zone] || '');
       }
       box.innerHTML =
         '<div class="sel-h"><span class="seal lg' + (p.main ? ' main' : '') + '">' + id + '</span>' +
@@ -446,7 +413,7 @@
         '<button type="button" class="xbtn" id="selClose" aria-label="Đóng">' + ic('close') + '</button></div>' +
         '<div class="sel-acts"><a class="btn primary sm" href="#/huyet/' + id + '">Chi tiết huyệt ' + ic('chev') + '</a>' +
         (p.xs.length || p.ps.length ? '<button type="button" class="btn sm" id="selFocus">Soi trên bản đồ</button>' : '') +
-        (c.parts && c.parts.length ? '<a class="btn sm ghost" href="#/huyet/' + id + '">' + c.parts.length + ' bộ phận</a>' : '') +
+        (c.effects && c.effects.length ? '<span class="sel-fx">' + c.effects.slice(0, 3).map(function (x) { return esc(x.n); }).join(' · ') + '</span>' : '') +
         '</div>';
       box.hidden = false;
       var cl = $('#selClose', box); if (cl) cl.addEventListener('click', function () { Map.select(null); });
@@ -455,8 +422,7 @@
 
     function select(id, opts) {
       st.sel = id == null ? null : +id;
-      refreshPoints();
-      paintSelCard();
+      refreshPoints(); paintSelCard();
       if (opts && opts.zoom && st.sel != null) focusPoint(st.sel, 2.2);
       if (opts && opts.scroll) {
         var box = $('#mapSel');
@@ -466,8 +432,7 @@
 
     function syncCtl() {
       $$('#mapSide [data-side]').forEach(function (b) { b.classList.toggle('on', b.dataset.side === st.side); });
-      var btns = $$('.mapctl [data-act]');
-      btns.forEach(function (b) {
+      $$('.mapctl [data-act]').forEach(function (b) {
         var a = b.dataset.act;
         if (a === 'grid') b.classList.toggle('on', st.grid);
         if (a === 'nums') b.classList.toggle('on', st.nums);
@@ -476,8 +441,8 @@
       var hint = $('#mapHint');
       if (hint) {
         if (st.side === 'side') hint.innerHTML = 'Mặt bên: huyệt vùng thái dương, trước tai, vành tai và góc hàm.';
-        else if (st.mirror) hint.innerHTML = 'Đang đảo bên: <b>bên phải</b> người bệnh ở bên phải hình · chạm ⇄ để trả lại.';
-        else hint.innerHTML = '<b>Bên phải</b> người bệnh ở bên trái hình · chạm ⇄ để đảo bên.';
+        else if (st.mirror) hint.innerHTML = 'Đang đảo bên: <b>bên phải</b> người bệnh ở bên phải hình · bấm ⇄ để trả lại.';
+        else hint.innerHTML = 'Hình nhìn thẳng vào mặt: <b>bên phải</b> người bệnh ở bên trái hình · bấm ⇄ để đảo bên.';
       }
       var hb = $('#hlBar');
       if (hb) {
@@ -489,8 +454,8 @@
           hb.hidden = false;
           hb.innerHTML = '<span class="hl-t">' + ic('layers') + ' Đang làm nổi: <b>' + esc(st.hlTitle || 'bộ huyệt') + '</b> · ' + st.hl.length + ' huyệt' +
             (other ? ' <span class="hl-sub">(' + other + ' ở ' + (st.side === 'front' ? 'mặt bên' : 'chính diện') + ')</span>' : '') + '</span>' +
-            (st.hlKey && condByKey[st.hlKey] ? '<a class="btn xs" href="#/phac-do/' + st.hlKey + '">Mở phác đồ</a>' : '') +
-            '<button type="button" class="btn xs" id="hlClear">Bỏ lọc</button>';
+            '<span class="hl-acts">' + (st.hlKey && condByKey[st.hlKey] ? '<a class="btn xs" href="#/phac-do/' + st.hlKey + '">Mở phác đồ</a>' : '') +
+            '<button type="button" class="btn xs" id="hlClear">Bỏ lọc</button></span>';
           var hc = $('#hlClear'); if (hc) hc.addEventListener('click', function () { st.hl = []; st.hlTitle = ''; st.hlKey = ''; go('#/?side=' + st.side); });
         } else { hb.hidden = true; hb.innerHTML = ''; }
       }
@@ -498,37 +463,26 @@
 
     function remountKeepVb() {
       var box = $('#mapBox'); if (!box) return;
-      box.innerHTML = buildSvg();
-      svg = $('#mapSvg', box);
-      bindSvg();
-      applyVb();
-      syncCtl();
-      layoutLabels();
-      paintSelCard();
+      box.innerHTML = buildSvg(); svg = $('#mapSvg', box);
+      bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
     }
 
     function toUser(cx, cy) {
-      var m = svg.getScreenCTM();
-      if (!m) return { x: 0, y: 0 };
+      var m = svg.getScreenCTM(); if (!m) return { x: 0, y: 0 };
       var pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
-      var u = pt.matrixTransform(m.inverse());
-      return { x: u.x, y: u.y };
+      var u = pt.matrixTransform(m.inverse()); return { x: u.x, y: u.y };
     }
     function onMove(e) {
       if (!drag) return;
-      var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 5) return;
       drag.moved = true;
-      var u = toUser(e.clientX, e.clientY), v = curVb();
+      var u = toUser(e.clientX, e.clientY);
       setVb({ x: drag.vb.x - (u.x - drag.ux), y: drag.vb.y - (u.y - drag.uy), w: drag.vb.w, h: drag.vb.h });
-      void v;
     }
-    function onUp(e) {
+    function onUp() {
       if (drag && drag.moved) { dragged = true; setTimeout(function () { dragged = false; }, 60); }
       drag = null;
     }
-    var drag = null;
-
     function bindSvg() {
       if (!svg) return;
       svg.addEventListener('pointerdown', function (e) {
@@ -544,18 +498,12 @@
       svg.addEventListener('click', function (e) {
         if (dragged) { e.preventDefault(); return; }
         var gEl = e.target.closest ? e.target.closest('.mp') : null;
-        if (gEl) {
-          var id = +gEl.dataset.id;
-          select(id, { scroll: true });
-          return;
-        }
-        // double tap / double click on empty map
+        if (gEl) { select(+gEl.dataset.id, { scroll: true }); return; }
         var now = Date.now();
         if (now - lastTap < 330 && Math.abs(e.clientX - lastTapX) < 24 && Math.abs(e.clientY - lastTapY) < 24) {
           lastTap = 0;
           var u = toUser(e.clientX, e.clientY), v = curVb();
-          var ux = (u.x - v.x) / v.w, uy = (u.y - v.y) / v.h;
-          if (isZoomed()) setVb(null); else zoomAt(2.1, ux, uy);
+          if (isZoomed()) setVb(null); else zoomAt(2.1, (u.x - v.x) / v.w, (u.y - v.y) / v.h);
         } else { lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY; }
       });
       svg.addEventListener('pointerover', function (e) {
@@ -563,9 +511,7 @@
         var id = gEl ? +gEl.dataset.id : null;
         if (id !== hoverId) { hoverId = id; layoutLabels(); }
       });
-      svg.addEventListener('pointerout', function (e) {
-        if (hoverId != null) { hoverId = null; layoutLabels(); }
-      });
+      svg.addEventListener('pointerout', function () { if (hoverId != null) { hoverId = null; layoutLabels(); } });
       svg.addEventListener('wheel', function (e) {
         e.preventDefault();
         var u = toUser(e.clientX, e.clientY), v = curVb();
@@ -575,19 +521,12 @@
 
     function mount() {
       var box = $('#mapBox'); if (!box) return;
-      box.innerHTML = buildSvg();
-      svg = $('#mapSvg', box);
-      bindSvg();
-      applyVb();
-      syncCtl();
-      layoutLabels();
-      paintSelCard();
+      box.innerHTML = buildSvg(); svg = $('#mapSvg', box);
+      bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
       var sideEl = $('#mapSide');
       if (sideEl) sideEl.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-side]'); if (!b) return;
-        if (st.side === b.dataset.side) return;
-        st.side = b.dataset.side; st.sel = null;
-        remountKeepVb();
+        var b = e.target.closest('[data-side]'); if (!b || st.side === b.dataset.side) return;
+        st.side = b.dataset.side; st.sel = null; remountKeepVb();
       });
       var ctl = $('.mapctl');
       if (ctl) ctl.addEventListener('click', function (e) {
@@ -605,13 +544,11 @@
     function reset(q) {
       st.side = q.side === 'side' ? 'side' : 'front';
       st.vb = { front: null, side: null };
-      st.sel = null; hoverId = null;
-      st.hl = []; st.hlTitle = ''; st.hlKey = '';
+      st.sel = null; hoverId = null; st.hl = []; st.hlTitle = ''; st.hlKey = '';
       if (q.pts) {
         var ids = String(q.pts).split(',').map(function (x) { return parseInt(x, 10); }).filter(function (x) { return byId[x]; });
         st.hl = uniq(ids).filter(function (id) { return byId[id] && (byId[id].xs.length || byId[id].ps.length); });
-        st.hlTitle = q.t || '';
-        st.hlKey = q.c || '';
+        st.hlTitle = q.t || ''; st.hlKey = q.c || '';
         if (!q.side) {
           var anyFront = st.hl.some(function (id) { return byId[id].xs.length > 0; });
           var anySide = st.hl.some(function (id) { return byId[id].ps.length > 0; });
@@ -619,7 +556,7 @@
         }
       }
     }
-    return { st: st, mount: mount, reset: reset, select: select };
+    return { st: st, mount: mount, reset: reset, select: select, focus: focusPoint, remount: remountKeepVb };
   })();
 
   // ------------------------------------------------------------------ shared render helpers
@@ -634,43 +571,101 @@
     for (var j = 0; j < pts.length; j++) { var q = byId[pts[j]]; if (q && q.ps.length) return 'side'; }
     return 'front';
   }
-  function chip(id, main) {
-    return '<a class="chip seal sm' + (main ? ' main' : '') + '" href="#/huyet/' + id + '">' + id + '</a>';
-  }
+  function chip(id, main) { return '<a class="chip seal sm' + (main ? ' main' : '') + '" href="#/huyet/' + id + '">' + id + '</a>'; }
   function chipsHtml(pts, mains) {
-    var m = {};
-    (mains || []).forEach(function (x) { m[x] = 1; });
+    var m = {}; (mains || []).forEach(function (x) { m[x] = 1; });
     return '<span class="chips">' + pts.map(function (id) { return chip(id, m[id]); }).join('') + '</span>';
   }
   function mapBtn(pts, title, ckey) {
     return '<a class="vmap" href="' + ptsHref(pts, title, ckey, pickSide(pts)) + '" title="Xem trên bản đồ" aria-label="Xem trên bản đồ">' + ic('pin') + '</a>';
   }
   function blocksHtml(blocks) {
-    var out = '', inUl = false;
+    var out = '', inUl = false, steps = false;
+    function closeAll() { if (inUl) { out += '</ul>'; inUl = false; } if (steps) { out += '</div>'; steps = false; } }
     (blocks || []).forEach(function (b) {
-      if (b.t === 'li') { if (!inUl) { out += '<ul class="bul">'; inUl = true; } out += '<li>' + esc(b.v) + '</li>'; return; }
-      if (inUl) { out += '</ul>'; inUl = false; }
+      if (b.t === 'li') { if (steps) { out += '</div>'; steps = false; } if (!inUl) { out += '<ul class="bul">'; inUl = true; } out += '<li>' + esc(b.v) + '</li>'; return; }
+      if (b.t === 'step') { if (inUl) { out += '</ul>'; inUl = false; } if (!steps) { out += '<div class="dsteps">'; steps = true; } out += '<div class="dstep"><span class="dn">' + (b.n != null ? b.n : '•') + '</span><div class="dtx">' + esc(b.v) + '</div></div>'; return; }
+      closeAll();
       if (b.t === 'h2') out += '<h3 class="bh2">' + esc(b.v) + '</h3>';
       else if (b.t === 'h3') out += '<h4 class="bh3">' + esc(b.v) + '</h4>';
       else out += '<p>' + esc(b.v) + '</p>';
     });
-    if (inUl) out += '</ul>';
+    closeAll();
     return out;
   }
 
+  // ------------------------------------------------------------------ diagram art renderer
+  var Art = { zones: [], gi: 0, sel: -1, key: '' };
+  function zoneSvg(z, i, mini) {
+    var s = z.shape || '<circle cx="' + z.x + '" cy="' + z.y + '" r="' + (z.joint ? 7 : 8.5) + '"/>';
+    var m = z.m ? '<g transform="translate(' + MIRROR + ' 0) scale(-1 1)">' + s + '</g>' : '';
+    var lab = '';
+    if (!mini) {
+      var lx = z.lx != null ? z.lx : z.x, ly = z.ly != null ? z.ly : z.y;
+      lab = '<g class="azl" transform="translate(' + lx + ' ' + ly + ')"><circle r="11"/><text>' + esc(z.n) + '</text></g>';
+    }
+    return '<g class="az" data-i="' + i + '"><g class="azs">' + s + m + '</g>' + lab + '</g>';
+  }
+  var MIRROR = 640;
+  function artSvg(art, gi, mini) {
+    var g = art.groups[gi || 0];
+    var vb = art.view === 'hand' ? '0 0 ' + (art.w || 460) + ' ' + (art.h || 580) : '0 0 640 840';
+    var base = art.view === 'hand' ? art.base : DC_FACE.front.base;
+    return '<svg class="artsvg' + (mini ? ' mini' : '') + ' view-' + art.view + '" viewBox="' + vb + '" role="img" aria-label="' + esc((art && art.title) || g.name) + '">' +
+      '<g class="base">' + base + '</g><g class="azones">' +
+      g.zones.map(function (z, i) { return zoneSvg(z, i, mini); }).join('') + '</g></svg>';
+  }
+  function artSelect(i) {
+    Art.sel = i;
+    var box = $('#artBox'); if (!box) return;
+    $$('.az', box).forEach(function (el) { el.classList.toggle('on', +el.dataset.i === i); });
+    var az = $('.azones', box); if (az) az.classList.toggle('has-sel', i >= 0);
+    $$('.aleg-i').forEach(function (el) { el.classList.toggle('on', +el.dataset.i === i); });
+    var z = Art.zones[i], det = $('#artDetail');
+    if (z && det) {
+      det.innerHTML = '<div class="ad-h"><span class="ad-n">' + esc(z.n) + '</span><b>' + esc(z.name) + '</b></div>' +
+        (z.face ? '<p class="ad-f"><i>Vùng trên mặt</i>' + esc(z.face) + '</p>' : '') +
+        (z.desc ? '<p class="ad-f">' + esc(z.desc) + '</p>' : '');
+    }
+    var leg = $('.aleg-i.on'); if (leg && leg.scrollIntoView) leg.scrollIntoView({ block: 'nearest' });
+  }
+  function bindArtSheet(art) {
+    var box = $('#artBox'); if (!box) return;
+    var g = art.groups[Art.gi || 0];
+    Art.zones = g.zones; Art.sel = -1;
+    var tabs = art.groups.length > 1 ? '<div class="seg wide" id="artTabs">' + art.groups.map(function (gg, i) {
+      return '<button type="button" data-gi="' + i + '"' + (i === Art.gi ? ' class="on"' : '') + '>' + esc(gg.name) + '</button>';
+    }).join('') + '</div>' : '';
+    var wrap = $('#artTabs'); if (wrap) wrap.innerHTML = tabs;
+    box.innerHTML = artSvg(art, Art.gi || 0, false);
+    var leg = $('#artLeg');
+    if (leg) {
+      leg.innerHTML = '<div class="aleg-h">' + esc(g.name) + '</div>' +
+        g.zones.map(function (z, i) { return '<button type="button" class="aleg-i" data-i="' + i + '"><span class="aleg-n">' + esc(z.n) + '</span><span>' + esc(z.name) + '</span></button>'; }).join('') +
+        (g.notes && g.notes.length ? '<ul class="bul sm">' + g.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '');
+    }
+    box.onclick = function (e) { var az = e.target.closest('.az'); if (az) artSelect(+az.dataset.i); };
+    if (leg) leg.onclick = function (e) { var b = e.target.closest('.aleg-i'); if (b) artSelect(+b.dataset.i); };
+    var tw = $('#artTabs');
+    if (tw) tw.onclick = function (e) {
+      var b = e.target.closest('[data-gi]'); if (!b) return;
+      Art.gi = +b.dataset.gi; bindArtSheet(art);
+    };
+    artSelect(0);
+  }
+
   // ------------------------------------------------------------------ nav + tabbar
-  function setNav(o) {
+  function setNav(active) {
     var nav = $('#nav');
-    var html = '';
-    if (o.back) html += '<a class="nav-back" id="navBack" href="' + o.back + '" aria-label="Quay lại">' + ic('back') + '</a>';
-    else html += '<a class="brand" href="#/" aria-label="Diện Chẩn – trang chính">' + LOGO + '</a>';
-    if (o.title) html += '<div class="nav-title">' + esc(o.title) + '</div>';
-    else html += '<div class="nav-brand"><span class="nb-t">Diện Chẩn</span><span class="nb-s">Bùi Quốc Châu</span></div>';
-    html += '<div class="nav-r"><button type="button" class="nav-btn" id="navSearch" aria-label="Tìm kiếm">' + ic('search') + '</button>' +
-      '<button type="button" class="nav-btn" id="themeBtn" aria-label="Sáng / tối">' + ic(S.theme === 'dark' ? 'sun' : 'moon') + '</button></div>';
+    var html = '<a class="brand" href="#/" aria-label="Diện Chẩn – trang chính">' + LOGO +
+      '<span class="brand-t"><span class="bt1">Diện Chẩn</span><span class="bt2">Bùi Quốc Châu</span></span></a>' +
+      '<nav class="tabs" aria-label="Điều hướng chính">' + TABS.map(function (t) {
+        return '<a href="#/' + t[1] + '" data-tab="' + t[0] + '" class="' + (t[0] === active ? 'on' : '') + '">' + t[2] + '</a>';
+      }).join('') + '</nav>' +
+      '<div class="nav-r"><button type="button" class="nav-btn" id="navSearch" aria-label="Tìm kiếm">' + ic('search') + '<span class="kbd">/</span></button></div>';
     nav.innerHTML = html;
     var ts = $('#navSearch'); if (ts) ts.addEventListener('click', openOverlay);
-    var tb = $('#themeBtn'); if (tb) tb.addEventListener('click', function () { applyTheme(S.theme === 'dark' ? 'light' : 'dark'); var t2 = $('#themeBtn'); if (t2) t2.innerHTML = ic(S.theme === 'dark' ? 'sun' : 'moon'); });
+    setTab(active);
   }
   function setTab(name) {
     $$('#tabbar .tab').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === name); });
@@ -679,24 +674,34 @@
     var app = $('#app'); if (app) app.scrollTop = 0;
     try { window.scrollTo(0, 0); } catch (e) { }
   }
+  function crumb(items) {
+    return '<nav class="crumb" aria-label="Breadcrumb">' + items.map(function (it, i) {
+      return (i ? '<span class="sep">/</span>' : '') + (it[1] ? '<a href="' + it[1] + '">' + esc(it[0]) + '</a>' : '<span>' + esc(it[0]) + '</span>');
+    }).join('') + '</nav>';
+  }
 
-  // ------------------------------------------------------------------ views
+  // ------------------------------------------------------------------ map (home) view
   function viewMap(q) {
-    setNav({});
-    setTab('map');
+    setNav('map');
     Map.reset(q);
     var app = $('#app');
     app.innerHTML =
+      '<div class="home">' +
+      '<div class="home-main">' +
       '<section class="hero">' +
-      '<p class="kicker">Bản đồ huyệt · Phác đồ · Kỹ thuật</p>' +
-      '<h1 class="hero-t">Diện Chẩn Bùi Quốc Châu</h1>' +
-      '<p class="hero-s">Bản đồ huyệt trên mặt và cách chữa trị theo tên bệnh — chạm vào điểm để xem huyệt.</p>' +
+      '<p class="kicker">Sổ tay Diện Chẩn · GS.TSKH Bùi Quốc Châu</p>' +
+      '<h1 class="hero-t">Bản đồ huyệt trên mặt &amp; phác đồ điều trị</h1>' +
+      '<p class="hero-s">Chạm vào điểm trên mặt để xem huyệt; tra cách chữa theo tên bệnh, triệu chứng hoặc số huyệt.</p>' +
       '<div class="searchbox" id="mapSearch">' + ic('search', 'si') +
       '<input id="qBig" type="search" placeholder="Tìm huyệt, phác đồ, triệu chứng…" autocomplete="off" spellcheck="false" enterkeyhint="search">' +
       '<button type="button" class="clr" id="qBigClr" hidden aria-label="Xoá">' + ic('close') + '</button>' +
       '<div class="sugbox" id="sugBig" hidden></div></div>' +
-      '<div class="statrow"><div><b>' + META.counts.points + '</b><span>huyệt có toạ độ</span></div><div><b>' + META.counts.conditions + '</b><span>phác đồ</span></div><div><b>' + META.counts.articles + '</b><span>bài giảng</span></div></div>' +
-      '</section>' +
+      '<div class="statrow">' +
+      '<div><b>' + META.counts.points + '</b><span>huyệt có toạ độ</span></div>' +
+      '<div><b>' + META.counts.conditions + '</b><span>phác đồ</span></div>' +
+      '<div><b>' + META.counts.detailed + '</b><span>phác đồ chi tiết</span></div>' +
+      '<div><b>' + META.counts.diagrams + '</b><span>đồ hình</span></div>' +
+      '</div></section>' +
       '<section class="card mapcard">' +
       '<div class="mapbar"><div class="seg" id="mapSide" role="tablist" aria-label="Mặt chính diện hoặc bên mặt">' +
       '<button type="button" data-side="front" class="on">Chính diện</button><button type="button" data-side="side">Bên mặt</button></div>' +
@@ -714,51 +719,75 @@
       '<div class="maphint" id="mapHint"></div>' +
       '</section>' +
       '<section class="ptcard" id="mapSel" hidden></section>' +
-      '<section class="blk"><div class="blk-hd"><h2 class="blk-h">Bộ huyệt thường dùng</h2><a class="blk-more" href="#/phac-do">Tất cả ' + ic('chev') + '</a></div>' +
-      '<div class="hscroll" id="mapQuick">' + quickChips() + '</div></section>' +
-      '<section class="blk"><div class="blk-hd"><h2 class="blk-h">Theo vùng trên mặt</h2><a class="blk-more" href="#/huyet">Tất cả huyệt ' + ic('chev') + '</a></div>' +
+      '</div>' +
+      '<aside class="home-side">' +
+      '<section class="card side-blk"><div class="blk-hd"><h2>Bộ huyệt thường dùng</h2><a class="blk-more" href="#/phac-do">Tất cả ' + ic('chev') + '</a></div>' +
+      '<div class="hscroll">' + quickChips() + '</div></section>' +
+      '<section class="card side-blk"><div class="blk-hd"><h2>Phác đồ chi tiết theo bước</h2><a class="blk-more" href="#/phac-do?detail=1">Tất cả ' + ic('chev') + '</a></div>' +
+      '<div class="hscroll">' + detailChips() + '</div></section>' +
+      '<section class="card side-blk"><div class="blk-hd"><h2>Đồ hình đồng ứng</h2><a class="blk-more" href="#/do-hinh">Tất cả ' + ic('chev') + '</a></div>' +
+      '<div class="dlist">' + DIA.map(function (d) { return diagramCard(d, true); }).join('') + '</div></section>' +
+      '<section class="card side-blk"><div class="blk-hd"><h2>Theo vùng trên mặt</h2><a class="blk-more" href="#/huyet">Tất cả huyệt ' + ic('chev') + '</a></div>' +
       '<div class="zonegrid">' + zones.filter(function (z) { return z.k !== 'khac'; }).map(function (z) {
         var n = P.filter(function (p) { return p.zone === z.k; }).length;
         return '<a class="ztile" href="#/huyet?zone=' + z.k + '"><b>' + esc(z.n) + '</b><span>' + n + ' huyệt</span></a>';
       }).join('') + '</div></section>' +
-      '<p class="srcnote">' + esc(META.source) + ' · Chỉ dùng để tham khảo, học tập. <a href="#/nguon">Nguồn & miễn trừ</a></p>';
+      '<p class="srcnote">' + esc(META.source) + ' · Chỉ dùng để tham khảo, học tập. <a href="#/nguon">Nguồn &amp; miễn trừ</a></p>' +
+      '</aside></div>';
 
     Map.mount();
     var input = $('#qBig'), box = $('#sugBig');
     bindSugBox(box, input, function (it, inp) {
       box.hidden = true; inp.blur();
-      if (it.ty === 'huyet') {
-        Map.select(it.key, { scroll: true });
-        var p = byId[it.key];
-        if (p && (p.xs.length || p.ps.length)) { /* zoom after select */ }
-      } else if (it.href) go(it.href);
+      if (it.ty === 'huyet') { Map.select(it.key, { scroll: true }); }
+      else if (it.href) go(it.href);
     });
     var clr = $('#qBigClr');
     clr.addEventListener('click', function () { input.value = ''; clr.hidden = true; box.hidden = true; input.focus(); });
     scrollTop();
   }
-
   function quickChips() {
     return QUICK.map(function (k) { var c = condByKey[k]; return c ? '<a class="qchip" href="#/phac-do/' + k + '">' + esc(c.name) + '</a>' : ''; }).join('') +
       '<a class="qchip more" href="#/phac-do">Tất cả phác đồ ' + ic('chev') + '</a>';
   }
+  function detailChips() {
+    var keys = uniq(DET.map(function (d) { return d.cond; })).filter(function (k) { return condByKey[k]; });
+    var pick = ['trao-nguoc-da-day', 'tien-tai-bien', 'liet-day-than-kinh-so-7', 'bi-tieu', 'zona', 'tao-bon'].filter(function (k) { return keys.indexOf(k) >= 0; });
+    keys.forEach(function (k) { if (pick.length < 10 && pick.indexOf(k) < 0) pick.push(k); });
+    return pick.map(function (k) { return '<a class="qchip" href="#/phac-do/' + k + '">' + esc(condByKey[k].name) + '</a>'; }).join('') +
+      '<a class="qchip more" href="#/phac-do?detail=1">' + META.counts.detailed + ' phác đồ chi tiết ' + ic('chev') + '</a>';
+  }
 
+  function diagramCard(d, compact) {
+    var art = ARTS[d.key], thumb = '';
+    var icon = d.key === 'dong-ung' ? 'hand' : d.key === 'bach-huyet' ? 'layers' : d.key === 'danh-muc' ? 'book' : 'map';
+    if (!compact) {
+      thumb = art ? '<span class="dthumb">' + artSvg(art, 0, true) + '</span>'
+        : '<span class="dthumb ph"><span class="ph-ic">' + ic('layers') + '</span></span>';
+    }
+    if (compact) {
+      return '<a class="dlrow" href="#/do-hinh/' + d.key + '"><span class="tic sm">' + ic(icon) + '</span><span class="dlb"><b>' + esc(d.name) + '</b><span>' + esc(d.sub || '') + '</span></span>' + ic('chev', 'arr') + '</a>';
+    }
+    return '<a class="card dcard" href="#/do-hinh/' + d.key + '">' + thumb +
+      '<span class="dcard-b"><b>' + esc(d.name) + '</b><span>' + esc(d.sub || '') + '</span></span></a>';
+  }
+
+  // ------------------------------------------------------------------ huyệt list
   function viewHuyetList(q) {
-    setNav({ title: 'Huyệt' });
-    setTab('huyet');
+    setNav('huyet');
     if (q.zone) S.huyet.zone = q.zone;
     if (q.q != null) S.huyet.q = q.q;
     var app = $('#app');
     app.innerHTML =
-      '<div class="pagehd"><h1 class="pt">Danh sách huyệt</h1><p class="ps">' + META.counts.points + ' huyệt có toạ độ trên bản đồ · ' + META.counts.refOnly + ' huyệt có trong bảng phân loại</p></div>' +
-      '<div class="searchbox sm" id="listSearch">' + ic('search', 'si') +
-      '<input id="qList" type="search" placeholder="Tìm theo số, mô tả, bộ phận…" autocomplete="off" value="' + esc(S.huyet.q) + '"></div>' +
-      '<div class="fchips" id="zoneChips"></div>' +
-      '<div class="pcount" id="pCount"></div><div class="pgrid" id="pGrid"></div>';
+      '<div class="pagehead"><h1 class="pt">Danh sách huyệt</h1><p class="ps">' + META.counts.points + ' huyệt có toạ độ trên bản đồ · ' + META.counts.refOnly + ' huyệt có trong bảng phân loại</p></div>' +
+      '<div class="widelist">' +
+      '<div class="listhead"><div class="searchbox sm" id="listSearch">' + ic('search', 'si') +
+      '<input id="qList" type="search" placeholder="Tìm theo số, mô tả, bộ phận, tác dụng…" autocomplete="off" value="' + esc(S.huyet.q) + '"></div>' +
+      '<div class="fchips" id="zoneChips"></div></div>' +
+      '<div class="pcount" id="pCount"></div><div class="pgrid" id="pGrid"></div></div>';
     var input = $('#qList');
     input.addEventListener('input', function () { S.huyet.q = input.value; paintHuyetGrid(); });
-    paintHuyetChips();
-    paintHuyetGrid();
+    paintHuyetChips(); paintHuyetGrid();
     scrollTop();
   }
   function paintHuyetChips() {
@@ -773,7 +802,7 @@
   }
   function paintHuyetGrid() {
     var gEl = $('#pGrid'), cEl = $('#pCount'); if (!gEl) return;
-    var nq = norm(S.huyet.q), toks = nq.split(' ').filter(Boolean);
+    var toks = norm(S.huyet.q).split(' ').filter(Boolean);
     var list = P.filter(function (p) {
       if (S.huyet.zone !== 'all' && p.zone !== S.huyet.zone) return false;
       if (!toks.length) return true;
@@ -801,30 +830,26 @@
 
   function viewPoint(id) {
     var p = byId[id];
-    if (!p) { renderNotFound('Không tìm thấy huyệt ' + id); return; }
-    setNav({ back: '#/huyet', title: 'Huyệt ' + id });
-    setTab('huyet');
+    if (!p) { renderNotFound('Không tìm thấy huyệt ' + id); setNav('huyet'); return; }
+    setNav('huyet');
     var app = $('#app');
     var side = p.xs.length ? 'front' : 'side';
     var f = DC_FACE[side];
     var coords = side === 'front' ? p.xs : p.ps;
-    var vb = { x: 0, y: 0, w: f.w, h: f.h };
+    var vb;
     if (coords.length) {
-      var c = coords[0], nw = f.w / 2.15, nh = nw * f.h / f.w;
-      vb = { x: Math.max(0, Math.min(f.w - nw, c[0] - nw / 2)), y: Math.max(0, Math.min(f.h - nh, c[1] - nh / 2)), w: nw, h: nh };
+      var c0 = coords[0], nw = f.w / 2.15, nh = nw * f.h / f.w;
+      vb = { x: Math.max(0, Math.min(f.w - nw, c0[0] - nw / 2)), y: Math.max(0, Math.min(f.h - nh, c0[1] - nh / 2)), w: nw, h: nh };
     } else vb = { x: f.w * 0.2, y: f.h * 0.2, w: f.w * 0.6, h: f.h * 0.6 };
     var mini = '<svg class="ptmap" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" role="img" aria-label="Vị trí huyệt ' + id + '">' +
-      '<defs><clipPath id="mclip-' + side + '"><path d="' + f.facePath + '"/></clipPath></defs>' +
       '<g class="base">' + f.base + '</g><g class="pts mini">' +
-      P.filter(function (q) { return q.id !== id; }).map(function (q) {
-        var cs = side === 'front' ? q.xs : q.ps;
+      P.filter(function (q2) { return q2.id !== id; }).map(function (q2) {
+        var cs = side === 'front' ? q2.xs : q2.ps;
         return cs.map(function (cc) { return '<circle class="mdot" cx="' + cc[0] + '" cy="' + cc[1] + '" r="3.6"/>'; }).join('');
       }).join('') +
       coords.map(function (cc) { return '<g class="mp on pulse" transform="translate(' + cc[0] + ' ' + cc[1] + ')"><circle class="ring" r="13"/><circle class="dot" r="5.6"/><text class="lab" x="9" y="5">' + id + '</text></g>'; }).join('') +
       '</g></svg>';
-
-    var c = pcls[id] || {};
-    var facts = [];
+    var c = pcls[id] || {}, facts = [];
     if (p.ref) facts.push(['Bảng toạ độ', 'Chưa có trong bảng toạ độ công khai']);
     else {
       facts.push(['Mặt', p.side === 'front' ? 'Chính diện' : 'Bên mặt / vùng tai']);
@@ -832,57 +857,61 @@
       facts.push(['Tuyến dọc', p.col]);
       facts.push(['Vùng', zoneName[p.zone] || '—']);
     }
-    var use = USES[id] || [];
-    var nav = pointNav(id);
+    var use = USES[id] || [], nav = pointNav(id);
 
-    var clsHtml = '';
     function clsBlock(title, arr, kind) {
       if (!arr || !arr.length) return '';
       return '<div class="clsblk"><h4>' + title + '</h4><div class="clschips">' + arr.map(function (x) {
         var label = kind === 'parts' ? x.g + ' › ' + x.n : x.n;
         var t = kind === 'parts' ? 'Bộ phận: ' + x.n + ' – ' + x.g : (kind === 'effects' ? 'Tác dụng: ' : 'Cảm giác: ') + x.n;
-        return '<a class="cchip' + (x.main ? ' main' : '') + '" href="' + ptsHref(x.pts, (kind === 'parts' ? x.n : x.n), '', pickSide(x.pts)) + '" title="' + esc(t) + ' · xem trên bản đồ">' + esc(label) + (x.main ? ' ★' : '') + '</a>';
+        return '<a class="cchip' + (x.main ? ' main' : '') + '" href="' + ptsHref(x.pts, x.n, '', pickSide(x.pts)) + '" title="' + esc(t) + ' · xem trên bản đồ">' + esc(label) + (x.main ? ' ★' : '') + '</a>';
       }).join('') + '</div></div>';
     }
-    clsHtml = clsBlock('Bộ phận cơ thể', c.parts, 'parts') + clsBlock('Tác dụng', c.effects, 'effects') + clsBlock('Cảm giác', c.sensations, 'sensations');
+    var clsHtml = clsBlock('Bộ phận cơ thể', c.parts, 'parts') + clsBlock('Tác dụng', c.effects, 'effects') + clsBlock('Cảm giác', c.sensations, 'sensations');
 
-    app.innerHTML =
-      '<section class="pt-hero">' +
-      '<div class="ptmapwrap">' + mini + '<span class="ptmap-tag">' + (p.side === 'front' ? 'Mặt chính diện' : p.side === 'side' ? 'Bên mặt' : '') + '</span></div>' +
+    app.innerHTML = crumb([['Huyệt', '#/huyet'], ['Huyệt ' + id, null]]) +
+      '<div class="pt-layout">' +
+      '<div class="pt-left">' +
+      '<section class="pt-hero"><div class="ptmapwrap">' + mini + '<span class="ptmap-tag">' + (p.side === 'front' ? 'Mặt chính diện' : p.side === 'side' ? 'Bên mặt' : '') + '</span></div>' +
       '<div class="pt-id"><span class="seal xl' + (p.main ? ' main' : '') + '">' + id + '</span>' +
       '<div><h1 class="pt-name">Huyệt ' + id + '</h1>' +
       '<p class="pt-sub">' + esc(p.desc || (p.ref ? 'Có trong bảng phân loại – chưa có toạ độ trong bảng công khai' : 'Chưa có mô tả trong bảng toạ độ.')) + '</p>' +
-      (p.main ? '<em class="tag main">Huyệt chính</em> ' : '') + '<em class="tag">' + esc(p.side === 'front' ? 'Chính diện' : p.side === 'side' ? 'Bên mặt & tai' : 'Bảng phân loại') + '</em>' +
+      '<div class="pt-tags">' + (p.main ? '<em class="tag main">Huyệt chính</em>' : '') + '<em class="tag">' + esc(p.side === 'front' ? 'Chính diện' : p.side === 'side' ? 'Bên mặt & tai' : 'Bảng phân loại') + '</em></div>' +
       '</div></div></section>' +
       '<section class="card facts"><div class="fgrid">' + facts.map(function (f2) { return '<div class="fact"><span>' + esc(f2[0]) + '</span><b>' + esc(f2[1]) + '</b></div>'; }).join('') + '</div>' +
       (p.ref ? '' : '<a class="btn primary block" href="#/?pts=' + id + '&t=' + encodeURIComponent('Huyệt ' + id) + '&side=' + side + '">' + ic('map') + ' Mở trên bản đồ lớn</a>') +
-      '</section>' +
+      '</section></div>' +
+      '<div class="pt-right">' +
       (p.desc ? '<section class="card"><div class="card-h">' + ic('info') + '<h2>Mô tả trong bảng toạ độ</h2></div><p class="p">' + esc(p.desc) + '</p></section>' : '') +
       (p.loc ? '<section class="card"><div class="card-h">' + ic('pin') + '<h2>Cách xác định</h2></div><p class="p">' + esc(p.loc) + '</p></section>' : '') +
       (p.lm ? '<section class="card"><div class="card-h">' + ic('pin') + '<h2>Huyệt mốc</h2></div><p class="p">' + esc(p.lm) + '</p></section>' : '') +
       (clsHtml ? '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Thuộc bảng phân loại</h2></div>' + clsHtml + (c.parts && c.parts.some(function (x) { return x.main; }) ? '<p class="fine">★ Huyệt chính – thường báo đau khi có bệnh.</p>' : '') + '</section>' : '') +
-      (use.length ? '<section class="card"><div class="card-h">' + ic('book') + '<h2>Phác đồ dùng huyệt ' + id + '</h2><span class="cnt">' + use.length + '</span></div><div class="links">' +
-        use.map(function (k) { var cc = condByKey[k]; return '<a class="lrow" href="#/phac-do/' + k + '"><span>' + esc(cc ? cc.name : k) + '</span>' + ic('chev') + '</a>'; }).join('') + '</div></section>' : '') +
+      (use.length ? '<section class="card"><div class="card-h">' + ic('book') + '<h2>Phác đồ dùng huyệt ' + id + '</h2><span class="cnt">' + use.length + '</span></div><div class="links two">' +
+        use.map(function (k) { var cc = condByKey[k]; return '<a class="lrow" href="#/phac-do/' + k + '"><span>' + esc(cc ? cc.name : k) + (cc && cc.details && cc.details.length ? ' <em class="dot-detail" title="Có phác đồ chi tiết">•</em>' : '') + '</span>' + ic('chev') + '</a>'; }).join('') + '</div></section>' : '') +
       '<div class="pager">' +
       (nav.prev != null ? '<a class="pbtn" href="#/huyet/' + nav.prev + '">' + ic('back') + '<span><small>Huyệt trước</small><b>' + nav.prev + '</b></span></a>' : '<span></span>') +
       (nav.next != null ? '<a class="pbtn r" href="#/huyet/' + nav.next + '"><span><small>Huyệt sau</small><b>' + nav.next + '</b></span>' + ic('chev') + '</a>' : '<span></span>') +
-      '</div>';
+      '</div></div></div>';
     scrollTop();
   }
 
+  // ------------------------------------------------------------------ phác đồ list
   function viewPhacList(q) {
-    setNav({ title: 'Phác đồ' });
-    setTab('phac-do');
+    setNav('phac-do');
     if (q.q != null) S.phac.q = q.q;
     if (q.letter != null) S.phac.letter = q.letter;
+    if (q.detail === '1') S.phac.detail = true;
     var app = $('#app');
     app.innerHTML =
-      '<div class="pagehd"><h1 class="pt">Tra cứu cách chữa trị</h1><p class="ps">' + META.counts.conditions + ' phác đồ và bộ huyệt — gõ tên bệnh hoặc triệu chứng</p></div>' +
-      '<div class="searchbox sm" id="listSearch">' + ic('search', 'si') +
-      '<input id="qPhac" type="search" placeholder="VD: mất ngủ, đau dạ dày, huyết áp…" autocomplete="off" value="' + esc(S.phac.q) + '"></div>' +
-      '<div class="fchips abc" id="letterChips"></div><div class="pcount" id="phacCount"></div><div class="clist" id="phacList"></div>';
+      '<div class="pagehead"><h1 class="pt">Tra cứu cách chữa trị</h1><p class="ps">' + META.counts.conditions + ' phác đồ và bộ huyệt · ' + META.counts.detailed + ' phác đồ chi tiết từng bước — gõ tên bệnh hoặc triệu chứng</p></div>' +
+      '<div class="listhead"><div class="searchbox sm" id="listSearch">' + ic('search', 'si') +
+      '<input id="qPhac" type="search" placeholder="VD: mất ngủ, đau dạ dày, huyết áp, trào ngược…" autocomplete="off" value="' + esc(S.phac.q) + '"></div>' +
+      '<div class="fchips abc" id="letterChips"></div>' +
+      '<div class="fchips tools"><button type="button" id="detOnly" class="pill">' + ic('book') + ' Chỉ phác đồ chi tiết</button></div></div>' +
+      '<div class="pcount" id="phacCount"></div><div class="clist" id="phacList"></div>';
     var input = $('#qPhac');
     input.addEventListener('input', function () { S.phac.q = input.value; paintPhacList(); });
+    $('#detOnly').addEventListener('click', function () { S.phac.detail = !S.phac.detail; paintPhacList(); });
     paintLetterChips(); paintPhacList();
     scrollTop();
   }
@@ -895,26 +924,30 @@
     el.onclick = function (e) { var b = e.target.closest('[data-l]'); if (!b) return; S.phac.letter = b.dataset.l; paintLetterChips(); paintPhacList(); };
   }
   function condSub(c) {
-    var parts = [];
-    var nv = c.groups.reduce(function (n, g) { return n + g.variants.length; }, 0);
+    var parts = [], nv = c.groups.reduce(function (n, g) { return n + g.variants.length; }, 0);
+    if (c.details && c.details.length) parts.push(c.details.length + ' phác đồ chi tiết');
     if (nv) parts.push(nv + ' bộ huyệt');
     if (c.groups.length) parts.push(c.groups.map(function (g) { return g.src; }).join(' · '));
     if (c.article) parts.push('Bài giảng');
     return parts.join(' · ');
   }
   function paintPhacList() {
-    var el = $('#phacList'), ce = $('#phacCount'); if (!el) return;
+    var el = $('#phacList'), ce = $('#phacCount'), dbtn = $('#detOnly'); if (!el) return;
+    if (dbtn) dbtn.classList.toggle('on', S.phac.detail);
     var toks = norm(S.phac.q).split(' ').filter(Boolean);
     var list = CD.filter(function (c) {
       if (S.phac.letter !== 'all' && c.letter !== S.phac.letter) return false;
+      if (S.phac.detail && !(c.details && c.details.length)) return false;
       if (!toks.length) return true;
-      var hay = norm([c.name, (c.alt || []).join(' '), c.groups.map(function (g) { return g.src; }).join(' ')].join(' '));
+      var hay = norm([c.name, (c.alt || []).join(' '), c.groups.map(function (g) { return g.src; }).join(' '), (c.details || []).map(function (d) { return detByKey[d] ? detByKey[d].title : ''; }).join(' ')].join(' '));
       return toks.every(function (t) { return hay.indexOf(t) >= 0; });
     });
     ce.textContent = list.length + ' phác đồ';
     el.innerHTML = list.map(function (c) {
       return '<a class="crow" href="#/phac-do/' + c.key + '"><span class="lseal">' + esc(c.letter) + '</span>' +
-        '<span class="crow-b"><span class="crow-t">' + esc(c.name) + (c.article ? ' <em class="tag gold">Bài giảng</em>' : '') + '</span><span class="crow-s">' + esc(condSub(c)) + '</span></span>' + ic('chev', 'arr') + '</a>';
+        '<span class="crow-b"><span class="crow-t">' + esc(c.name) +
+        (c.details && c.details.length ? ' <em class="tag jade">Chi tiết</em>' : '') + (c.article ? ' <em class="tag gold">Bài giảng</em>' : '') + '</span>' +
+        '<span class="crow-s">' + esc(condSub(c)) + '</span></span>' + ic('chev', 'arr') + '</a>';
     }).join('') || '<p class="empty">Không tìm thấy phác đồ nào. Thử từ khoá ngắn hơn (vd “ngủ”, “dạ dày”).</p>';
   }
 
@@ -931,25 +964,46 @@
     return html;
   }
 
+  var SRC_TITLE = {
+    'Đặc hiệu': 'Phác đồ đặc hiệu', '52 phác đồ': '52 phác đồ thường dùng', 'Vần A–D': 'Chữa bệnh theo vần',
+    'Tác dụng': 'Bộ huyệt theo tác dụng', 'Cảm giác': 'Bộ huyệt theo triệu chứng cảm giác'
+  };
+  var SRC_ICON = { 'Đặc hiệu': 'shield', '52 phác đồ': 'book', 'Vần A–D': 'layers', 'Tác dụng': 'layers', 'Cảm giác': 'layers' };
+
+  function detailHtml(d, ckey) {
+    return '<div class="dproto"><div class="dp-h"><b>' + esc(d.title) + '</b>' +
+      (d.author ? '<span class="dp-auth">' + esc(d.author) + '</span>' : '') + '</div>' +
+      blocksHtml(d.blocks) +
+      '<div class="dp-f">' + (d.pts && d.pts.length ? mapBtn(d.pts.slice(0, 24), d.title, ckey) : '') +
+      '<a class="dp-src" href="' + esc(d.url) + '" target="_blank" rel="noopener">Nguồn: dienchanviet.vn</a></div></div>';
+  }
+
   function viewCondition(key) {
     var c = condByKey[key];
-    if (!c) { renderNotFound('Không tìm thấy phác đồ này'); return; }
-    setNav({ back: '#/phac-do', title: 'Phác đồ' });
-    setTab('phac-do');
+    if (!c) { renderNotFound('Không tìm thấy phác đồ này'); setNav('phac-do'); return; }
+    setNav('phac-do');
     var app = $('#app');
     var art = c.article ? artByKey[c.article] : null;
-    var html = '<section class="cond-hero"><div class="bigseal">' + esc(c.letter) + '</div><div><h1 class="pt">' + esc(c.name) + '</h1>' +
+    var hasDet = c.details && c.details.length;
+    var html = crumb([['Phác đồ', '#/phac-do'], [c.name, null]]) +
+      '<section class="cond-hero"><div class="bigseal">' + esc(c.letter) + '</div><div class="cond-hb"><h1 class="pt">' + esc(c.name) + '</h1>' +
       (c.alt && c.alt.length ? '<p class="alt">Còn gọi: ' + c.alt.map(esc).join(' · ') + '</p>' : '') +
-      '<div class="ctags">' + c.groups.map(function (g) { return '<em class="tag">' + esc(g.src) + '</em>'; }).join(' ') + (art ? ' <em class="tag gold">Bài giảng chi tiết</em>' : '') + '</div></div></section>';
+      '<div class="ctags">' + c.groups.map(function (g) { return '<em class="tag">' + esc(g.src) + '</em>'; }).join('') +
+      (hasDet ? '<em class="tag jade">' + c.details.length + ' phác đồ chi tiết</em>' : '') + (art ? '<em class="tag gold">Bài giảng chi tiết</em>' : '') + '</div></div></section>' +
+      '<div class="cond-layout"><div class="cond-main">';
 
-    if (!c.groups.length && !art) html += '<p class="empty">Phác đồ này chưa có bộ huyệt.</p>';
+    if (!c.groups.length && !art && !hasDet && !(c.notes && c.notes.length)) html += '<p class="empty">Phác đồ này chưa có bộ huyệt.</p>';
 
     c.groups.forEach(function (g) {
-      html += '<section class="card grp"><div class="card-h">' + ic(g.src === 'Đặc hiệu' ? 'shield' : g.src === '52 phác đồ' ? 'book' : 'layers') +
-        '<h2>' + esc(g.src === 'Đặc hiệu' ? 'Phác đồ đặc hiệu' : g.src === '52 phác đồ' ? '52 phác đồ thường dùng' : g.src === 'Vần A–D' ? 'Chữa bệnh theo vần' : g.src === 'Tác dụng' ? 'Bộ huyệt theo tác dụng' : 'Bộ huyệt theo triệu chứng cảm giác') + '</h2>' +
-        '<span class="cnt">' + g.variants.length + '</span></div>' +
+      html += '<section class="card grp"><div class="card-h">' + ic(SRC_ICON[g.src] || 'layers') +
+        '<h2>' + esc(SRC_TITLE[g.src] || g.src) + '</h2><span class="cnt">' + g.variants.length + '</span></div>' +
         g.variants.map(function (v) { return variantHtml(v, c.key, c.name); }).join('') + '</section>';
     });
+
+    if (hasDet) {
+      html += '<section class="card grp"><div class="card-h">' + ic('book') + '<h2>Phác đồ chi tiết theo bước</h2><span class="cnt">' + c.details.length + '</span></div>' +
+        c.details.map(function (d) { return detByKey[d] ? detailHtml(detByKey[d], c.key) : ''; }).join('') + '</section>';
+    }
 
     if (c.notes && c.notes.length) {
       html += '<section class="card notes"><div class="card-h">' + ic('info') + '<h2>Lưu ý &amp; ghi chú</h2></div><ul class="bul">' +
@@ -964,7 +1018,19 @@
         }).join('') +
         '<a class="btn primary block" href="#/bai-giang/' + art.key + '">Đọc toàn bộ bài giảng ' + ic('chev') + '</a></section>';
     }
+    html += '</div><aside class="cond-side">' +
+      '<section class="card guidecard"><div class="card-h">' + ic('info') + '<h2>Cách thực hiện chung</h2></div><ol class="glist">' +
+      '<li>Dùng <b>que dò</b> kiểm tra lần lượt các huyệt trong bộ — huyệt nào <b>báo đau (sinh huyệt)</b> mới tác động.</li>' +
+      '<li><b>Day, ấn</b> mỗi huyệt 1–2 phút (hoặc đến khi đau giảm); ngày 2–3 lần.</li>' +
+      '<li>Có thể thay bằng <b>dán cao Salonpas</b> (miếng ~4 mm, khoảng 2 giờ) hoặc <b>hơ ngải cứu</b> 3 lần với bệnh do lạnh.</li>' +
+      '<li>Bệnh do nhiệt: ưu tiên ấn/day, chườm lạnh; tránh dán cao, hơ nóng.</li>' +
+      '<li>Xem thêm <a href="#/ky-thuat/thu-phap">Thủ pháp</a> và <a href="#/ky-thuat/bon-buoc">Bốn bước khám bệnh</a>.</li></ol></section>';
 
+    var rel = (RELATED_C[c.key] || []).filter(function (r) { return condByKey[r[0]]; });
+    if (rel.length) {
+      html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Phác đồ liên quan</h2><span class="cnt">chung huyệt</span></div><div class="relchips">' +
+        rel.map(function (r) { return '<a class="relchip" href="#/phac-do/' + r[0] + '">' + esc(condByKey[r[0]].name) + '<i>' + r[1] + '</i></a>'; }).join('') + '</div></section>';
+    }
     var see = (c.see || []).slice();
     CD.forEach(function (o) { if (o.see && o.see.indexOf(c.key) >= 0 && see.indexOf(o.key) < 0 && o.key !== c.key) see.push(o.key); });
     if (see.length) {
@@ -972,88 +1038,99 @@
         var cc = condByKey[k]; return cc ? '<a class="lrow" href="#/phac-do/' + k + '"><span>' + esc(cc.name) + '</span>' + ic('chev') + '</a>' : '';
       }).join('') + '</div></section>';
     }
-    html += '<p class="srcnote">' + esc(META.source) + ' · <a href="#/nguon">Nguồn & miễn trừ</a></p>';
+    html += '<p class="srcnote">' + esc(META.source) + ' · <a href="#/nguon">Nguồn &amp; miễn trừ</a></p></aside></div>';
     app.innerHTML = html;
     scrollTop();
   }
 
   function viewArticle(key) {
     var a = artByKey[key];
-    if (!a) { renderNotFound('Không tìm thấy bài giảng'); return; }
-    setNav({ back: '#/phac-do/' + key, title: a.title });
-    setTab('phac-do');
+    if (!a) { renderNotFound('Không tìm thấy bài giảng'); setNav('phac-do'); return; }
+    setNav('phac-do');
     var app = $('#app');
-    var html = '<article class="art"><h1 class="pt">' + esc(a.title) + '</h1><p class="ps">' + esc(a.sub) + '</p>' +
+    app.innerHTML = crumb([['Phác đồ', '#/phac-do'], [condByKey[key] ? condByKey[key].name : a.title, '#/phac-do/' + key], ['Bài giảng', null]]) +
+      '<article class="art narrow"><h1 class="pt">' + esc(a.title) + '</h1><p class="ps">' + esc(a.sub) + '</p>' +
       (a.groups && a.groups.length ? '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Bộ huyệt chính trong bài</h2></div>' +
         a.groups.map(function (g) { return '<div class="agroup"><div class="agroup-h">' + esc(g.n) + '</div><div class="var">' + chipsHtml(g.pts, []) + mapBtn(g.pts, g.n + ' – ' + a.title, key) + '</div></div>'; }).join('') + '</section>' : '') +
       '<section class="card artbody">' + blocksHtml(a.blocks) + '</section>' +
       '<a class="btn block" href="#/phac-do/' + key + '">' + ic('back') + ' Về trang phác đồ</a>' +
       '<p class="srcnote">' + esc(META.source) + '</p></article>';
-    app.innerHTML = html;
     scrollTop();
   }
 
+  // ------------------------------------------------------------------ kỹ thuật
   function viewKyList() {
-    setNav({ title: 'Kỹ thuật' });
-    setTab('ky-thuat');
+    setNav('ky-thuat');
     var app = $('#app');
-    app.innerHTML = '<div class="pagehd"><h1 class="pt">Kỹ thuật &amp; thủ pháp</h1><p class="ps">Cách khám, cách tác động và các nguyên tắc của Diện Chẩn</p></div>' +
-      TEC.map(function (t) {
-        return '<a class="card tcard" href="#/ky-thuat/' + t.key + '"><span class="tic">' + ic(t.key === 'thu-phap' ? 'tool' : t.key === 'bon-buoc' ? 'search' : t.key === 'gian-thuat' ? 'layers' : t.key === 'tung-hoanh' ? 'flip' : t.key === 'khong-dung-huyet' ? 'shield' : 'info') + '</span>' +
+    app.innerHTML = '<div class="pagehead"><h1 class="pt">Kỹ thuật &amp; thủ pháp</h1><p class="ps">Cách khám, cách tác động và các nguyên tắc của Diện Chẩn</p></div>' +
+      '<div class="tgrid">' + TEC.map(function (t) {
+        return '<a class="card tcard" href="#/ky-thuat/' + t.key + '"><span class="tic">' + ic(t.key === 'thu-phap' ? 'tool' : t.key === 'bon-buoc' ? 'search' : t.key.indexOf('gian-thuat') === 0 ? 'layers' : t.key === 'tung-hoanh' ? 'flip' : t.key === 'khong-dung-huyet' ? 'shield' : 'info') + '</span>' +
           '<span class="tcb"><b>' + esc(t.name) + '</b><span>' + esc(t.sub || '') + '</span></span>' + ic('chev', 'arr') + '</a>';
-      }).join('') + '<p class="srcnote">' + esc(META.source) + '</p>';
+      }).join('') + '</div><p class="srcnote">' + esc(META.source) + '</p>';
     scrollTop();
   }
   function viewKy(key) {
     var t = tecByKey[key];
-    if (!t) { renderNotFound('Không tìm thấy mục này'); return; }
-    setNav({ back: '#/ky-thuat', title: 'Kỹ thuật' });
-    setTab('ky-thuat');
+    if (!t) { renderNotFound('Không tìm thấy mục này'); setNav('ky-thuat'); return; }
+    setNav('ky-thuat');
     var app = $('#app');
-    var html = '<div class="pagehd"><h1 class="pt">' + esc(t.name) + '</h1><p class="ps">' + esc(t.sub || '') + '</p></div>';
+    var html = crumb([['Kỹ thuật', '#/ky-thuat'], [t.name, null]]) +
+      '<div class="narrow"><div class="pagehead"><h1 class="pt">' + esc(t.name) + '</h1><p class="ps">' + esc(t.sub || '') + '</p></div>';
     if (t.intro) html += '<p class="lead">' + esc(t.intro) + '</p>';
     if (t.items && t.items.length) html += '<section class="card"><ol class="numlist">' + t.items.map(function (i) { return '<li><span>' + i.n + '</span><p>' + esc(i.v) + '</p></li>'; }).join('') + '</ol></section>';
+    if (t.groups && t.groups.length) {
+      html += '<section class="card">' + t.groups.map(function (g) {
+        return '<div class="kgroup"><h3 class="bh2">' + esc(g.n) + '</h3><ol class="numlist">' + g.items.map(function (i) { return '<li><span>' + i.n + '</span><p>' + esc(i.v) + '</p></li>'; }).join('') + '</ol></div>';
+      }).join('') + '</section>';
+    }
     if (t.blocks && t.blocks.length) html += '<section class="card artbody">' + blocksHtml(t.blocks) + '</section>';
-    html += '<p class="srcnote">' + esc(META.source) + '</p>';
+    html += '<p class="srcnote">' + esc(META.source) + '</p></div>';
     app.innerHTML = html;
     scrollTop();
   }
 
+  // ------------------------------------------------------------------ cơ sở
   function viewCoSo() {
-    setNav({ title: 'Cơ sở' });
-    setTab('co-so');
+    setNav('co-so');
     var app = $('#app');
     var rows = [];
+    rows.push('<a class="lrow" href="#/ky-thuat"><span><b>Kỹ thuật &amp; thủ pháp</b><small>Thủ pháp chính – phụ · bốn bước khám bệnh · 32 giản thuật · 42 đại giản thuật · Tung Hoành Ngang Dọc</small></span>' + ic('chev') + '</a>');
     GUI.forEach(function (g) { rows.push('<a class="lrow" href="#/co-so/' + g.key + '"><span><b>' + esc(g.name) + '</b><small>' + esc(g.sub) + '</small></span>' + ic('chev') + '</a>'); });
     rows.push('<a class="lrow" href="#/phan-loai"><span><b>Bảng phân loại huyệt</b><small>Theo bộ phận cơ thể · tác dụng · cảm giác</small></span>' + ic('chev') + '</a>');
-    rows.push('<a class="lrow" href="#/do-hinh"><span><b>Đồ hình phản chiếu</b><small>Nội tạng · ngoại vi · 32 đồ hình · 6 vùng bạch huyết</small></span>' + ic('chev') + '</a>');
+    rows.push('<a class="lrow" href="#/do-hinh"><span><b>Đồ hình phản chiếu</b><small>Nội tạng · ngoại vi Âm Dương · não bộ · hệ sinh dục · 6 vùng bạch huyết · đồng ứng · 32 đồ hình</small></span>' + ic('chev') + '</a>');
     rows.push('<a class="lrow" href="#/nguon"><span><b>Nguồn tư liệu &amp; miễn trừ</b><small>Dữ liệu công khai, phạm vi và lưu ý sử dụng</small></span>' + ic('chev') + '</a>');
-    app.innerHTML = '<section class="about"><div class="about-top"><span class="bigmark">' + LOGO + '</span><div><h1 class="pt">Diện Chẩn</h1><p class="ps">Phương pháp Diện Chẩn – Điều khiển Liệu pháp (FACY) do GS.TSKH Bùi Quốc Châu sáng tạo từ ngày 26/3/1980: chẩn đoán và tác động qua vùng mặt bằng đồ hình phản chiếu và sinh huyệt.</p></div></div>' +
-      '<div class="statrow light"><div><b>' + META.counts.points + '</b><span>huyệt có toạ độ</span></div><div><b>' + META.counts.conditions + '</b><span>phác đồ</span></div><div><b>' + META.counts.parts + '</b><span>mục bộ phận</span></div></div></section>' +
-      '<section class="card links">' + rows.join('') + '</section>' +
-      '<p class="srcnote">' + esc(META.source) + '</p>';
+    app.innerHTML = '<section class="about"><div class="about-in"><span class="bigmark">' + LOGO + '</span><div><h1 class="pt">Diện Chẩn</h1>' +
+      '<p class="ps">Phương pháp Diện Chẩn – Điều khiển Liệu pháp (FACY) do GS.TSKH Bùi Quốc Châu sáng tạo từ ngày 26/3/1980: chẩn đoán và tác động qua vùng mặt bằng đồ hình phản chiếu và sinh huyệt.</p>' +
+      '<div class="statrow">' +
+      '<div><b>' + META.counts.points + '</b><span>huyệt có toạ độ</span></div>' +
+      '<div><b>' + META.counts.partGroups + '</b><span>nhóm bộ phận</span></div>' +
+      '<div><b>' + META.counts.detailed + '</b><span>phác đồ chi tiết</span></div>' +
+      '<div><b>' + META.counts.diagrams + '</b><span>đồ hình</span></div></div></div></div></section>' +
+      '<div class="narrow"><section class="card links">' + rows.join('') + '</section>' +
+      '<p class="srcnote">' + esc(META.source) + '</p></div>';
     scrollTop();
   }
   function viewGuide(key) {
     var g = guiByKey[key];
-    if (!g) { renderNotFound('Không tìm thấy mục này'); return; }
-    setNav({ back: '#/co-so', title: 'Cơ sở' });
-    setTab('co-so');
+    if (!g) { renderNotFound('Không tìm thấy mục này'); setNav('co-so'); return; }
+    setNav('co-so');
     var app = $('#app');
-    app.innerHTML = '<div class="pagehd"><h1 class="pt">' + esc(g.name) + '</h1><p class="ps">' + esc(g.sub || '') + '</p></div>' +
-      '<section class="card artbody">' + blocksHtml(g.blocks) + '</section><p class="srcnote">' + esc(META.source) + '</p>';
+    app.innerHTML = crumb([['Cơ sở', '#/co-so'], [g.name, null]]) +
+      '<div class="narrow"><div class="pagehead"><h1 class="pt">' + esc(g.name) + '</h1><p class="ps">' + esc(g.sub || '') + '</p></div>' +
+      (key === 'dong-ung' ? '<a class="card tcard handlink" href="#/do-hinh/dong-ung"><span class="tic">' + ic('hand') + '</span><span class="tcb"><b>Đồ hình đồng ứng bàn tay</b><span>Xem hình minh hoạ: đầu ngón tay – khớp ngón – bàn tay úp – nắm tay</span></span>' + ic('chev', 'arr') + '</a>' : '') +
+      '<section class="card artbody">' + blocksHtml(g.blocks) + '</section><p class="srcnote">' + esc(META.source) + '</p></div>';
     scrollTop();
   }
 
   function viewPhanLoai(q) {
-    setNav({ back: '#/co-so', title: 'Bảng phân loại' });
-    setTab('co-so');
+    setNav('co-so');
     if (q.tab) S.phanloai.tab = q.tab;
     S.phanloai.q = q.q || '';
     var app = $('#app');
-    app.innerHTML = '<div class="pagehd"><h1 class="pt">Bảng phân loại huyệt</h1><p class="ps">Theo bộ phận cơ thể, tác dụng và triệu chứng cảm giác (GS.TSKH Bùi Quốc Châu)</p></div>' +
-      '<div class="seg wide" id="plTabs"><button type="button" data-tab="bo-phan">Bộ phận</button><button type="button" data-tab="tac-dung">Tác dụng</button><button type="button" data-tab="cam-giac">Cảm giác</button></div>' +
-      '<div class="searchbox sm" id="listSearch">' + ic('search', 'si') + '<input id="qPl" type="search" placeholder="Lọc theo tên bộ phận, tác dụng…" value="' + esc(S.phanloai.q) + '"></div>' +
+    app.innerHTML = crumb([['Cơ sở', '#/co-so'], ['Bảng phân loại', null]]) +
+      '<div class="pagehead"><h1 class="pt">Bảng phân loại huyệt</h1><p class="ps">Theo bộ phận cơ thể, tác dụng và triệu chứng cảm giác (GS.TSKH Bùi Quốc Châu)</p></div>' +
+      '<div class="pl-tools"><div class="seg wide" id="plTabs"><button type="button" data-tab="bo-phan">Bộ phận</button><button type="button" data-tab="tac-dung">Tác dụng</button><button type="button" data-tab="cam-giac">Cảm giác</button></div>' +
+      '<div class="searchbox sm" id="listSearch">' + ic('search', 'si') + '<input id="qPl" type="search" placeholder="Lọc theo tên bộ phận, tác dụng…" value="' + esc(S.phanloai.q) + '"></div></div>' +
       '<div class="pcount" id="plCount"></div><div id="plBody"></div>';
     var inp = $('#qPl');
     inp.addEventListener('input', function () { S.phanloai.q = inp.value; paintPhanLoai(); });
@@ -1065,7 +1142,7 @@
   function paintPhanLoai() {
     $$('#plTabs [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.phanloai.tab); });
     var body = $('#plBody'), cnt = $('#plCount'); if (!body) return;
-    var nq = norm(S.phanloai.q), toks = nq.split(' ').filter(Boolean);
+    var toks = norm(S.phanloai.q).split(' ').filter(Boolean);
     function ok(txt) { var h = norm(txt); return toks.every(function (t) { return h.indexOf(t) >= 0; }); }
     var html = '', n = 0;
     if (S.phanloai.tab === 'bo-phan') {
@@ -1093,92 +1170,121 @@
     body.innerHTML = html || '<p class="empty">Không có mục nào khớp.</p>';
   }
 
+  // ------------------------------------------------------------------ đồ hình
   function viewDoHinh() {
-    setNav({ back: '#/co-so', title: 'Đồ hình' });
-    setTab('co-so');
+    setNav('do-hinh');
     var app = $('#app');
-    app.innerHTML = '<div class="pagehd"><h1 class="pt">Đồ hình phản chiếu</h1><p class="ps">Bản đồ phản chiếu các bộ phận cơ thể và nội tạng lên gương mặt</p></div>' +
-      DIA.map(function (d) {
-        return '<a class="card tcard" href="#/do-hinh/' + d.key + '"><span class="tic">' + ic('layers') + '</span><span class="tcb"><b>' + esc(d.name) + '</b><span>' + esc(d.sub || '') + '</span></span>' + ic('chev', 'arr') + '</a>';
-      }).join('') + '<p class="srcnote">' + esc(META.source) + '</p>';
+    app.innerHTML = '<div class="pagehead"><h1 class="pt">Đồ hình phản chiếu &amp; đồng ứng</h1><p class="ps">Bản đồ phản chiếu các bộ phận cơ thể và nội tạng lên gương mặt — chạm vào từng vùng để xem chi tiết</p></div>' +
+      '<div class="dgrid">' + DIA.map(function (d) { return diagramCard(d, false); }).join('') + '</div>' +
+      '<p class="srcnote">' + esc(META.source) + '</p>';
     scrollTop();
   }
   function viewDoHinhDetail(key) {
     var d = diaByKey[key];
-    if (!d) { renderNotFound('Không tìm thấy đồ hình'); return; }
-    setNav({ back: '#/do-hinh', title: 'Đồ hình' });
-    setTab('co-so');
+    if (!d) { renderNotFound('Không tìm thấy đồ hình'); setNav('do-hinh'); return; }
+    setNav('do-hinh');
     var app = $('#app');
-    var html = '<div class="pagehd"><h1 class="pt">' + esc(d.name) + '</h1><p class="ps">' + esc(d.sub || '') + '</p></div>';
+    var art = ARTS[key];
+    var html = crumb([['Đồ hình', '#/do-hinh'], [d.name, null]]) +
+      '<div class="pagehead"><h1 class="pt">' + esc(d.name) + '</h1><p class="ps">' + esc(d.sub || '') + '</p></div>';
     if (d.intro) html += '<p class="lead">' + esc(d.intro) + '</p>';
+
+    if (art) {
+      html += '<div class="sheet">' +
+        '<div class="sheet-main"><div class="seg wide" id="artTabs"></div><div class="sheet-svg" id="artBox"></div>' +
+        '<p class="fine">Sơ đồ minh hoạ theo mô tả trong bài giảng. Vị trí huyệt chi tiết xem bảng mô tả bên dưới hoặc <a href="#/">bản đồ huyệt</a>.</p></div>' +
+        '<div class="sheet-side"><div class="adetail" id="artDetail"></div><div class="aleg" id="artLeg"></div></div></div>';
+      if (d.groups && d.groups.length && key === 'ngoai-vi') {
+        html += '<div class="twocol">' + d.groups.map(function (g) {
+          return '<section class="card"><div class="card-h">' + ic('layers') + '<h2>' + esc(g.name) + '</h2></div><ol class="deflist">' +
+            g.face.map(function (x, i) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+            '<p class="fine"><b>Cơ thể tương ứng:</b> ' + esc(g.body) + '</p></section>';
+        }).join('') + '</div>';
+      }
+      if (d.groups && d.groups.length && key === 'sinh-duc') {
+        html += '<div class="twocol">' + d.groups.map(function (g) {
+          return '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Hệ sinh dục — ' + esc(g.name) + '</h2></div><ol class="deflist">' +
+            g.face.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+            '<p class="fine"><b>Cơ quan tương ứng:</b> ' + esc(g.body) + '</p></section>';
+        }).join('') + '</div>';
+      }
+    }
+
     if (d.pairs && d.pairs.length) {
       html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Vùng trên mặt → cơ quan</h2></div><div class="pairlist">' +
         d.pairs.map(function (p) { return '<div class="pair"><span class="pn">' + esc(p.n) + '</span><div><b>' + esc(p.organ) + '</b><span>' + esc(p.face) + '</span></div></div>'; }).join('') + '</div></section>';
     }
-    if (d.groups && d.groups.length) {
-      d.groups.forEach(function (g) {
-        html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>' + esc(g.name) + '</h2></div><ol class="deflist">' +
-          g.face.map(function (x, i) { return '<li><span>' + (g.name.indexOf('Âm') >= 0 ? '' : '') + (i === 0 && g.face.length > 15 ? '' : '') + '</span>' + esc(x) + '</li>'; }).join('') + '</ol>' +
-          '<p class="fine"><b>Cơ thể tương ứng:</b> ' + esc(g.body) + '</p></section>';
-      });
+    if (d.corr && d.corr.length) {
+      html += '<section class="card"><div class="card-h">' + ic('hand') + '<h2>Bộ phận này ↔ bộ phận tương ứng</h2></div><div class="corrlist">' +
+        d.corr.map(function (p) {
+          return '<div class="corr"><div class="corr-ab"><span class="corr-a">' + esc(p.a) + '</span><span class="corr-x">↔</span><span class="corr-b">' + esc(p.b) + '</span></div>' +
+            (p.note ? '<p>' + esc(p.note) + '</p>' : '') + '</div>';
+        }).join('') + '</div></section>';
+      var gu = guiByKey['dong-ung'];
+      if (gu) html += '<section class="card"><div class="card-h">' + ic('book') + '<h2>Đồng ứng trong Diện Chẩn</h2></div><div class="artbody">' + blocksHtml(gu.blocks) + '</div></section>';
     }
     if (d.items && d.items.length) {
-      html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Danh mục</h2></div><ol class="deflist">' + d.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></section>';
+      html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>' + (key === 'bach-huyet' ? 'Cách gạch 6 vùng' : 'Danh mục') + '</h2></div><ol class="deflist">' + d.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></section>';
     }
     if (d.blocks && d.blocks.length) html += '<section class="card artbody">' + blocksHtml(d.blocks) + '</section>';
     if (d.extra && d.extra.length) {
-      html += d.extra.map(function (e) {
-        return '<section class="card"><div class="card-h">' + ic('layers') + '<h2>' + esc(e.name) + '</h2></div>' + (e.list && e.list.length ? '<ul class="bul">' + e.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</section>';
-      }).join('');
+      html += '<div class="twocol">' + d.extra.map(function (e) {
+        return '<section class="card"><div class="card-h">' + ic('layers') + '<h2>' + esc(e.name) + '</h2></div>' + (e.list && e.list.length ? '<ul class="bul">' + e.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="fine">Sơ đồ lồng trong đồ hình nội tạng trên mặt (xem hình minh hoạ phía trên).</p>') + '</section>';
+      }).join('') + '</div>';
     }
     if (d.others && d.others.length) html += '<section class="card"><div class="card-h">' + ic('layers') + '<h2>Đồ hình khác</h2></div><ul class="bul">' + d.others.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>';
-    html += '<p class="srcnote">' + esc(META.source) + '</p>';
+    html += '<p class="srcnote">' + esc(META.source) + ' · <a href="#/nguon">Nguồn &amp; miễn trừ</a></p>';
     app.innerHTML = html;
+    if (art) {
+      if (Art.key !== key) { Art.key = key; Art.gi = 0; }
+      bindArtSheet(art);
+    }
     scrollTop();
   }
 
   function viewNguon() {
-    setNav({ back: '#/co-so', title: 'Nguồn & miễn trừ' });
-    setTab('co-so');
+    setNav('co-so');
     var app = $('#app');
     var c = META.counts;
-    app.innerHTML = '<div class="pagehd"><h1 class="pt">Nguồn tư liệu &amp; miễn trừ</h1><p class="ps">Ứng dụng tra cứu, tổng hợp từ nguồn công khai</p></div>' +
+    app.innerHTML = crumb([['Cơ sở', '#/co-so'], ['Nguồn & miễn trừ', null]]) +
+      '<div class="narrow"><div class="pagehead"><h1 class="pt">Nguồn tư liệu &amp; miễn trừ</h1><p class="ps">Ứng dụng tra cứu, tổng hợp từ nguồn công khai</p></div>' +
       '<section class="card"><div class="card-h">' + ic('book') + '<h2>Nguồn dữ liệu</h2></div><p class="p">' + esc(META.source) + ' — ' + esc(META.sourceUrl) + '</p>' +
       '<ul class="bul"><li>Bảng tìm huyệt Diện Chẩn trên mặt (Sách Thực hành Diện Chẩn Điều khiển Liệu pháp – Phần 02)</li><li>Bảng phân loại huyệt Diện Chẩn (Bài giảng – Phần 17)</li>' +
       '<li>52 phác đồ Diện Chẩn thường dùng (Vũ Văn Hội tổng hợp)</li><li>Giới thiệu một số phác đồ Diện Chẩn đặc hiệu (Bài giảng – Phần 21)</li><li>Diện Chẩn chữa bệnh theo vần A–D</li>' +
       '<li>Bài giảng: Diện Chẩn là gì (Phần 01), Bốn bước khám bệnh (Phần 5), Cảm mạo (Phần 7), Mất ngủ &amp; Nhức đầu (Phần 8), Tăng huyết áp (Phần 10), Đau dạ dày (Phần 12), Kiết lỵ (Phần 13), Yếu sinh lý (Phần 15)</li>' +
-      '<li>Các thủ pháp trong Diện Chẩn (Phần 02), Các kỹ thuật điều trị trong Diện Chẩn, Tổng quát 32 giản thuật, 8 nguyên tắc điều trị không dùng huyệt, 5 phương pháp – 5 nguyên tắc</li>' +
-      '<li>Đồ hình phản chiếu nội tạng, ngoại vi; 6 vùng phản chiếu hệ bạch huyết; danh mục 32 đồ hình và Kỹ thuật Tung Hoành Ngang Dọc (dienchanviet.vn)</li></ul></section>' +
-      '<section class="card"><div class="card-h">' + ic('info') + '<h2>Phạm vi dữ liệu</h2></div><div class="fgrid two">' +
+      '<li>Các thủ pháp trong Diện Chẩn (Phần 02), Các kỹ thuật điều trị, Tổng quát 32 giản thuật, 42 đại giản thuật (2017), 8 nguyên tắc điều trị không dùng huyệt, 5 phương pháp – 5 nguyên tắc, Đồng ứng trong Diện Chẩn</li>' +
+      '<li>Đồ hình phản chiếu nội tạng, ngoại vi, não bộ, hệ sinh dục; 6 vùng phản chiếu hệ bạch huyết</li>' +
+      '<li>Phác đồ chi tiết từng bước theo bệnh — các bài viết trên dienchanviet.vn (Hoàng Chu, Vũ Văn Hội và các tác giả khác), ghi rõ nguồn từng bài</li>' +
+      '<li>Kỹ thuật Tung Hoành Ngang Dọc, danh mục 32 đồ hình (dienchanviet.vn)</li></ul></section>' +
+      '<section class="card"><div class="card-h">' + ic('info') + '<h2>Phạm vi dữ liệu</h2></div><div class="fgrid four">' +
       '<div class="fact"><span>Huyệt có toạ độ</span><b>' + c.points + '</b></div><div class="fact"><span>— chính diện / bên mặt</span><b>' + c.front + ' / ' + c.side + '</b></div>' +
-      '<div class="fact"><span>Huyệt chính (★)</span><b>' + c.main + '</b></div><div class="fact"><span>Huyệt chỉ có trong bảng phân loại</span><b>' + c.refOnly + '</b></div>' +
-      '<div class="fact"><span>Phác đồ &amp; bộ huyệt</span><b>' + c.conditions + '</b></div><div class="fact"><span>Bài giảng chi tiết</span><b>' + c.articles + '</b></div>' +
-      '<div class="fact"><span>Mục bộ phận cơ thể</span><b>' + c.parts + '</b></div><div class="fact"><span>Tác dụng / cảm giác</span><b>' + c.effects + ' / ' + c.sensations + '</b></div></div>' +
+      '<div class="fact"><span>Huyệt chính (★)</span><b>' + c.main + '</b></div><div class="fact"><span>Chỉ có trong bảng phân loại</span><b>' + c.refOnly + '</b></div>' +
+      '<div class="fact"><span>Phác đồ &amp; bộ huyệt</span><b>' + c.conditions + '</b></div><div class="fact"><span>Phác đồ chi tiết</span><b>' + c.detailed + '</b></div>' +
+      '<div class="fact"><span>Bài giảng chuyên đề</span><b>' + c.articles + '</b></div><div class="fact"><span>Đồ hình</span><b>' + c.diagrams + '</b></div>' +
+      '<div class="fact"><span>Mục bộ phận cơ thể</span><b>' + c.parts + '</b></div><div class="fact"><span>Tác dụng / cảm giác</span><b>' + c.effects + ' / ' + c.sensations + '</b></div>' +
+      '<div class="fact"><span>Kỹ thuật &amp; nguyên tắc</span><b>' + c.techniques + '</b></div><div class="fact"><span>Trang cơ sở</span><b>' + c.guides + '</b></div></div>' +
       '<p class="fine">Toạ độ trên bản đồ được vẽ theo tuyến ngang I–XII và tuyến dọc O–Q của bảng tìm huyệt (12 tuyến ngang chia đều, tuyến dọc theo mốc giải phẫu). Đây là sơ đồ để định hướng — khi tìm huyệt thực tế hãy dùng que dò theo hướng dẫn “Cách xác định”.</p></section>' +
       '<section class="card warn"><div class="card-h">' + ic('shield') + '<h2>Miễn trừ</h2></div><p class="p">Thông tin chỉ phục vụ tra cứu, học tập và tham khảo. Đây không phải là chỉ định y khoa và không thay thế việc khám, chẩn đoán, điều trị của bác sĩ. Không tự chữa bệnh nặng, cấp cứu (ngất xỉu, trúng gió, đau ngực…) bằng phương pháp này — hãy gọi cấp cứu. Tránh tác động mạnh lên vùng tổn thương, nhiễm trùng, mụn nhọt; thận trọng với người già, trẻ nhỏ, phụ nữ có thai.</p></section>' +
-      '<p class="srcnote">Dữ liệu biên soạn ngày ' + esc(META.built) + '.</p>';
+      '<p class="srcnote">Dữ liệu biên soạn ngày ' + esc(META.built) + '.</p></div>';
     scrollTop();
   }
 
   function viewSearch(q) {
     var query = q.q || '';
-    setNav({ title: 'Tìm kiếm' });
-    setTab('');
+    setNav('');
     var app = $('#app');
-    app.innerHTML = '<div class="searchbox sm" id="allSearch">' + ic('search', 'si') + '<input id="qAll" type="search" placeholder="Tìm huyệt, phác đồ, kỹ thuật…" value="' + esc(query) + '"></div><div id="allRes"></div>';
+    app.innerHTML = '<div class="narrow"><div class="pagehead"><h1 class="pt">Tìm kiếm</h1></div><div class="searchbox sm" id="allSearch">' + ic('search', 'si') +
+      '<input id="qAll" type="search" placeholder="Tìm huyệt, phác đồ, kỹ thuật…" value="' + esc(query) + '"></div><div id="allRes"></div></div>';
     var inp = $('#qAll');
     function paint() {
-      var qq = inp.value.trim();
-      var el = $('#allRes');
+      var qq = inp.value.trim(), el = $('#allRes');
       if (!qq) { el.innerHTML = '<div class="sug-h">Phác đồ thường gặp</div><div class="sug-chips wrap">' + QUICK.map(function (k) { var c = condByKey[k]; return c ? '<a class="qchip" href="#/phac-do/' + k + '">' + esc(c.name) + '</a>' : ''; }).join('') + '</div>'; return; }
       var res = search(qq, 80);
       if (!res.length) { el.innerHTML = '<p class="empty">Không tìm thấy “' + esc(qq) + '”.</p>'; return; }
-      var groups = { huyet: 'Huyệt', phac: 'Phác đồ', bo: 'Bảng phân loại', kt: 'Kỹ thuật', cs: 'Cơ sở', dh: 'Đồ hình' };
       var byTy = {}, html = '';
       res.forEach(function (it) { (byTy[it.ty] = byTy[it.ty] || []).push(it); });
       orderByType(byTy).forEach(function (ty) {
-        if (!byTy[ty]) return;
-        html += '<div class="sug-h">' + groups[ty] + '</div><section class="card suglist">';
+        html += '<div class="sug-h">' + TYPE_LABEL[ty] + '</div><section class="card suglist">';
         byTy[ty].forEach(function (it) {
           html += '<a class="srow" href="' + it.href + '">' + sugIcon(it) + '<span class="sug-b"><span class="sug-t">' + esc(it.title) + '</span><span class="sug-s">' + esc(it.sub || '') + '</span></span>' + ic('chev', 'arr') + '</a>';
         });
@@ -1192,8 +1298,7 @@
   }
 
   function renderNotFound(msg) {
-    setNav({ back: '#/', title: 'Không tìm thấy' });
-    setTab('');
+    setNav('');
     var app = $('#app');
     app.innerHTML = '<div class="notfound"><span class="bigseal">?</span><h1 class="pt">' + esc(msg || 'Không tìm thấy nội dung') + '</h1><a class="btn primary" href="#/">Về bản đồ</a></div>';
     scrollTop();
@@ -1211,8 +1316,7 @@
       raw = raw.slice(0, qi);
     }
     var parts = raw.split('/').filter(Boolean).map(function (p) { try { return decodeURIComponent(p); } catch (e) { return p; } });
-    var sec = parts[0] || '';
-    var id = parts[1] || '';
+    var sec = parts[0] || '', id = parts[1] || '';
     closeOverlay();
     if (sec === '') viewMap(q);
     else if (sec === 'huyet') { if (id) viewPoint(parseInt(id, 10)); else viewHuyetList(q); }
@@ -1230,8 +1334,6 @@
 
   // ------------------------------------------------------------------ boot
   function boot() {
-    applyTheme(S.theme);
-    // overlay markup
     var ov = document.createElement('div');
     ov.id = 'searchOv'; ov.className = 'ov'; ov.hidden = true;
     ov.innerHTML = '<div class="ov-inner"><div class="searchbox" id="ovSearch">' + ic('search', 'si') +
@@ -1248,19 +1350,17 @@
     });
     document.addEventListener('click', function (e) {
       $$('.sugbox').forEach(function (b) {
-        if (b.hidden) return;
-        if (b.id === 'sugOv') return;
+        if (b.hidden || b.id === 'sugOv') return;
         var box = b.closest('.searchbox');
         if (box && !box.contains(e.target)) b.hidden = true;
       });
     });
     window.addEventListener('hashchange', route);
     route();
-    // PWA service worker (only when served over http/https)
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
     }
-    window.__dc = { search: search, byId: byId, condByKey: condByKey, Map: Map, P: P, CD: CD, CL: CL };
+    window.__dc = { search: search, byId: byId, condByKey: condByKey, Map: Map, P: P, CD: CD, CL: CL, DET: DET, RELATED_C: RELATED_C, Art: Art };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

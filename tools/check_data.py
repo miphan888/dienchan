@@ -22,8 +22,17 @@ dia = load("diagrams.js", "diagrams")
 gui = load("guides.js", "guides")
 meta = load("meta.js", "meta")
 uses = load("uses.js", "uses")
+det = load("detail.js", "detailed")
 
 err = []
+detmap = {d["id"]: d for d in det}
+for d in det:
+    if not d["blocks"]:
+        err.append("empty detail " + d["id"])
+    chk_ids = [i for i in d["pts"] if i not in ids]
+    if chk_ids:
+        err.append("detail %s uses unknown points %s" % (d["id"], chk_ids))
+print("details:", len(det), "detail conditions:", len(set(d["cond"] for d in det)))
 front = [p for p in pts if p["side"] == "front"]
 side = [p for p in pts if p["side"] == "side"]
 # coordinates present & inside viewBox
@@ -52,8 +61,11 @@ for g in cl["parts"]:
 for it in cl["effects"] + cl["sensations"]:
     chk(it["pts"], "classify/" + it["n"])
 for c in cd:
-    if not c["groups"] and not c.get("article") and not c.get("notes"):
+    if not c["groups"] and not c.get("article") and not c.get("details") and not c.get("notes"):
         err.append("condition without data: " + c["key"])
+    for did in c.get("details", []):
+        if did not in detmap:
+            err.append("condition %s references missing detail %s" % (c["key"], did))
     for g in c["groups"]:
         for v in g["variants"]:
             if not v["pts"]:
@@ -65,7 +77,7 @@ for a in art:
     for g in a["groups"]:
         chk(g["pts"], "article/" + a["key"])
 for t in tec:
-    if not (t.get("blocks") or t.get("items")):
+    if not (t.get("blocks") or t.get("items") or t.get("groups")):
         err.append("empty technique " + t["key"])
 # uses index consistency
 for i, cs in uses.items():
