@@ -1,0 +1,10 @@
+# cached source pages (re-download with tools/fetch_sources.py)
+sources/
+# build artefacts / debug dumps
+tools/_build/
+tools/out/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
