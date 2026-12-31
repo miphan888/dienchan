@@ -42,7 +42,7 @@
   --mp: #a0958a;
   --mp-main: #E31937;
   --mp-hl: #E31937;
-  --mp-on: #0f8a5f;
+  --mp-on: #111114;
   --map-halo: #fffaf2;
   --map-label: #1d1d1f;
   --az-line: #E31937;
@@ -97,8 +97,9 @@ input { font: inherit; }
 .nav-btn .kbd { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 
 #app { padding: 20px 16px calc(var(--tab-h) + 30px + env(safe-area-inset-bottom)); outline: none; }
-#app > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
-#app > .home { max-width: 1080px; }
+#app > * { max-width: 1480px; margin-left: auto; margin-right: auto; }
+#app > .home { max-width: 1660px; }
+#app > .narrow { max-width: 1000px; }
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
@@ -268,12 +269,16 @@ a.chip.main:hover { color: #fff; }
 .hl-acts { display: inline-flex; gap: 6px; }
 
 .mapbox {
-  position: relative; border-radius: 10px; overflow: hidden;
-  width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 4 / 5;
-  background: radial-gradient(120% 90% at 50% 36%, var(--map-bg) 0%, var(--map-bg2) 100%);
+  position: relative; border-radius: 12px; overflow: hidden;
+  width: 100%; margin: 0 auto;
+  height: clamp(520px, 74vh, 940px);
+  background: #fff;
   border: 1px solid var(--line);
 }
 .mapbox::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(140, 96, 48, .15) 1px, transparent 1.3px); background-size: 15px 15px; opacity: .5; }
+.mapbox.chartbox::before { display: none; }
+.chart-img { pointer-events: none; }
+.mapsvg.chartmap { background: #fff; }
 .mapsvg { width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: default; position: relative; }
 .mapsvg.zoomed { cursor: grab; }
 .mapsvg.zoomed:active { cursor: grabbing; }
@@ -639,3 +644,90 @@ a.chip.main:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ================================================================== printed chart map
+   The map is the official "Đồ hình huyệt Diện Chẩn" chart from dienchanviet.com
+   (calibrated in data/chart.js); the app only draws the interactive dots and,
+   when asked, the tuyến grid on top of it. */
+.mapbox.chartbox { background: #fff; box-shadow: inset 0 0 0 1px rgba(20, 22, 28, .04); }
+.mapsvg.chartmap { display: block; }
+.mapsvg.chartmap .grid line { stroke: #E31937; stroke-opacity: .30; stroke-width: 1.1; stroke-dasharray: 2 7; }
+.mapsvg.chartmap .grid line.axis { stroke-opacity: .45; }
+.mapsvg.chartmap .mp .dot { fill: #E31937; fill-opacity: .55; stroke: #fff; stroke-width: 1.5; }
+.mapsvg.chartmap .mp.main .dot { fill: #B3122A; fill-opacity: .85; }
+.mapsvg.chartmap .mp:hover .dot { fill-opacity: 1; r: 5.4; }
+.mapsvg.chartmap .mp.on .dot { fill: #E31937; fill-opacity: 1; r: 5.6; }
+.mapsvg.chartmap .mp.hl .dot { fill: #E31937; fill-opacity: 1; }
+.mapsvg.chartmap.has-hl .mp:not(.hl):not(.on) { opacity: .10; }
+.mapsvg.chartmap .mp .lab { font-size: 15px; }
+.mapsvg.chartmap .mp.on .lab, .mapsvg.chartmap .mp.hl .lab { font-size: 16px; }
+
+/* the map card can take the whole screen */
+.mapcard.fs {
+  position: fixed; inset: 0; z-index: 70; margin: 0; border-radius: 0; border: 0;
+  padding: 10px 12px 8px; background: var(--card); display: flex; flex-direction: column;
+  max-width: none;
+}
+
+.mapcard.fs .maphint { display: none; }
+body.map-fs { overflow: hidden; }
+.mapcard.fs .mapbar { flex: none; }
+
+/* premium page chrome */
+.hero { padding: 10px 2px 0; }
+.hero-t { font-size: clamp(26px, 2.4vw, 40px); letter-spacing: -1px; }
+.hero-s { font-size: 15px; max-width: 66ch; }
+.mapcard { padding: 14px 16px 12px; margin-top: 16px; }
+.mapbar .seg { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .03); }
+.mapbadge {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+  font-size: 11px; font-weight: 750; letter-spacing: .02em; white-space: nowrap;
+}
+.mapbadge .ic { width: 13px; height: 13px; }
+.mapsrc { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+.mapsrc a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.mapsrc a:hover { color: var(--accent); }
+
+/* point page mini map sits on the same printed chart */
+.ptmapwrap { background: #fff; aspect-ratio: 4 / 5; }
+.ptmapwrap .chart-img { pointer-events: none; }
+.ptmap .pts.mini { pointer-events: none; }
+.ptmap .mdot { fill: #E31937; opacity: .35; }
+
+/* diagrams: the zones are drawn over the same printed chart */
+.artsvg .chart-img { pointer-events: none; }
+.sheet-svg { background: #fff; }
+.dcard-art, .dcard .thumb { background: #fff; }
+.artsvg.mini .azl { display: none; }
+.artsvg .az .azs .azline { fill: none; }
+
+@media (min-width: 1180px) {
+  .home { grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; }
+  #app > .home { max-width: 1720px; }
+}
+@media (max-width: 899px) {
+  .mapbox { height: clamp(420px, 62vh, 620px); }
+  .hero-t { font-size: clamp(23px, 6vw, 30px); }
+  .mapcard { padding: 10px; }
+  .mapcard.fs { padding: 8px; }
+}
+
+/* map sizing: the box follows the printed chart aspect so nothing is wasted */
+.mapbox { --mh: clamp(520px, 76vh, 980px); --ar: .7965; aspect-ratio: var(--ar); height: auto; width: 100%; max-width: calc(var(--mh) * var(--ar)); }
+.mapcard.fs { display: flex; flex-direction: column; }
+.mapcard.fs .mapbox { --mh: calc(100vh - 118px); flex: none; margin: auto; }
+.ptmap .mdot { fill: #6e6e73; opacity: .30; }
+@media (max-width: 899px) {
+  .mapbox { --mh: clamp(420px, 66vh, 660px); }
+  .mapcard.fs .mapbox { --mh: calc(100vh - 96px); }
+}
+.mapsvg.chartmap:not(.zoomed) .mp .dot { r: 3.3; fill-opacity: .5; }
+.mapsvg.chartmap.zoomed .mp .dot { r: 4.3; }
+.dthumb { background: #fff; }
+.ptmap .mdot { r: 2.2; fill: #8a8f98; opacity: .18; }
+.ptmap .mp.on .ring { stroke-width: 3; opacity: 1; }
+.ptmap .mp.on .dot { r: 6; }
+.home-main .mapcard { width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+.home-main .mapcard .mapbox { --mh: clamp(560px, 82vh, 1180px); }
+.mapcard.fs .mapbox { --mh: calc(100vh - 96px); }

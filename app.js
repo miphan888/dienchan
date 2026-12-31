@@ -17,7 +17,12 @@
   DET.forEach(function (d) { detByKey[d.id] = d; });
   var zones = META.zones, zoneName = {};
   zones.forEach(function (z) { zoneName[z.k] = z.n; });
-  var GF = DC_FACE.grid;
+  var GF = DC_CHART.grid;
+  var CH = DC_CHART;
+  function cpos(id, side) { var r = CH.pos[id]; return r ? (r[side] || null) : null; }
+  function anyPos(id) { var r = CH.pos[id]; return r ? (r.front || r.side || null) : null; }
+  function chartSideOf(id) { var r = CH.pos[id]; return r ? (r.front ? 'front' : 'side') : null; }
+  function isPair(p) { return !!(p && p.xs && p.xs.length > 1); }
   var TABS = [['map', '', 'Bản đồ'], ['huyet', 'huyet', 'Huyệt'], ['phac-do', 'phac-do', 'Phác đồ'], ['ky-thuat', 'ky-thuat', 'Kỹ thuật'], ['do-hinh', 'do-hinh', 'Đồ hình'], ['co-so', 'co-so', 'Cơ sở']];
 
   // ------------------------------------------------------------------ utils
@@ -52,6 +57,7 @@
     plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
     minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
     fit: '<path d="M4.5 9.5v-5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    expand: '<path d="M9 4.4H4.4V9M15 4.4h4.6V9M9 19.6H4.4V15M15 19.6h4.6V15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     close: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
     chev: '<path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
     shield: '<path d="M12 21c4.6-2.2 6.6-5.4 6.6-9.6V6.2L12 3.4 5.4 6.2v5.2C5.4 15.6 7.4 18.8 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2.2 2.2L15 10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -241,53 +247,39 @@
     };
     var svg = null, hoverId = null, dragged = false, lastTap = 0, lastTapX = 0, lastTapY = 0, drag = null;
 
-    function g() { return DC_FACE[st.side]; }
+    function g() { return DC_CHART.of(st.side); }
     function isZoomed() { var v = st.vb[st.side]; return !!v && v.w < g().w - 1; }
     function curVb() { return st.vb[st.side] || { x: 0, y: 0, w: g().w, h: g().h }; }
     function vbStr(v) { return [v.x, v.y, v.w, v.h].map(function (n) { return Math.round(n * 100) / 100; }).join(' '); }
 
     function gridLines(side) {
-      var out = '';
+      var cf = g(), out = '', r0 = cf.rows[0], r12 = cf.rows[cf.rows.length - 1];
+      cf.rows.forEach(function (y) { out += '<line x1="46" y1="' + y + '" x2="' + (cf.w - 46) + '" y2="' + y + '"/>'; });
       if (side === 'front') {
-        for (var r = 0; r <= 12; r++) out += '<line x1="90" y1="' + (GF.rowY0 + r * GF.rowDy) + '" x2="550" y2="' + (GF.rowY0 + r * GF.rowDy) + '"/>';
-        Object.keys(GF.frontDx).forEach(function (c) {
-          var dx = GF.frontDx[c]; if (!dx) return;
-          out += '<line x1="' + (GF.cx - dx) + '" y1="84" x2="' + (GF.cx - dx) + '" y2="740"/>';
-          out += '<line x1="' + (GF.cx + dx) + '" y1="84" x2="' + (GF.cx + dx) + '" y2="740"/>';
+        Object.keys(cf.cols).forEach(function (c) {
+          var d = cf.cols[c]; if (!d) return;
+          out += '<line x1="' + (cf.cx - d) + '" y1="' + r0 + '" x2="' + (cf.cx - d) + '" y2="' + r12 + '"/>';
+          out += '<line x1="' + (cf.cx + d) + '" y1="' + r0 + '" x2="' + (cf.cx + d) + '" y2="' + r12 + '"/>';
         });
+        out += '<line x1="' + cf.cx + '" y1="' + r0 + '" x2="' + cf.cx + '" y2="' + r12 + '" class="axis"/>';
       } else {
-        for (var r2 = 0; r2 <= 12; r2++) out += '<line x1="40" y1="' + (GF.rowY0 + r2 * GF.rowDy) + '" x2="440" y2="' + (GF.rowY0 + r2 * GF.rowDy) + '"/>';
-        Object.keys(GF.sideX).forEach(function (c) { out += '<line x1="' + GF.sideX[c] + '" y1="84" x2="' + GF.sideX[c] + '" y2="740"/>'; });
+        Object.keys(cf.cols).forEach(function (c) { out += '<line x1="' + cf.cols[c] + '" y1="' + r0 + '" x2="' + cf.cols[c] + '" y2="' + r12 + '"/>'; });
       }
-      return out;
-    }
-    function gridLabels(side) {
-      var out = '', xL = side === 'front' ? 82 : 34, xR = side === 'front' ? 558 : 446;
-      ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].forEach(function (t, i) {
-        var y = GF.rowY0 + i * GF.rowDy + 5;
-        out += '<text class="gl" x="' + xL + '" y="' + y + '" text-anchor="end">' + t + '</text>';
-        out += '<text class="gl" x="' + xR + '" y="' + y + '" text-anchor="start">' + t + '</text>';
-      });
-      var cols = side === 'front' ? ['A', 'B', 'C', 'D', 'E', 'G', 'H', 'K', 'L', 'M', 'N'] : ['L', 'M', 'N', 'P', 'Q'];
-      out += '<rect class="glbg" x="' + (side === 'front' ? 142 : 56) + '" y="727" width="' + (side === 'front' ? 356 : 268) + '" height="50" rx="12"/>';
-      cols.forEach(function (c, i) {
-        var x = side === 'front' ? (st.mirror ? GF.cx - GF.frontDx[c] : GF.cx + GF.frontDx[c]) : GF.sideX[c];
-        out += '<text class="gl gc" x="' + x + '" y="' + (744 + (i % 2) * 17) + '" text-anchor="middle">' + c + '</text>';
-        if (side === 'front') out += '<text class="gl gc" x="' + (2 * GF.cx - x) + '" y="' + (744 + (i % 2) * 17) + '" text-anchor="middle">' + c + '</text>';
-      });
       return out;
     }
 
     function pointGroups() {
       var side = st.side, arr = [];
       P.forEach(function (p) {
-        var coords = side === 'front' ? p.xs : p.ps;
-        if (!coords || !coords.length) return;
+        var c = cpos(p.id, side);
+        if (!c) return;
+        var coords = [c];
+        if (side === 'front' && isPair(p) && !st.mirror) coords.push([2 * g().cx - c[0], c[1]]);
         var on = st.sel === p.id, hl = st.hl.indexOf(p.id) >= 0;
-        coords.forEach(function (c) {
-          var x = side === 'front' && st.mirror ? 2 * GF.cx - c[0] : c[0], y = c[1];
+        coords.forEach(function (cc) {
+          var x = st.mirror ? 2 * g().cx - cc[0] : cc[0], y = cc[1];
           var cl = 'mp' + (p.main ? ' main' : '') + (hl ? ' hl' : '') + (on ? ' on' : '');
-          arr.push({ ord: on ? 3 : hl ? 2 : 1, html: '<g class="' + cl + '" data-id="' + p.id + '" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ')"><circle class="hit" r="15"/><circle class="ring" r="11"/><circle class="dot" r="4.3"/><text class="lab">' + p.id + '</text></g>' });
+          arr.push({ ord: on ? 3 : hl ? 2 : 1, html: '<g class="' + cl + '" data-id="' + p.id + '" data-x="' + x + '" data-y="' + y + '" transform="translate(' + x + ' ' + y + ')"><circle class="hit" r="14"/><circle class="ring" r="9.5"/><circle class="dot" r="4"/><text class="lab">' + p.id + '</text></g>' });
         });
       });
       arr.sort(function (a, b) { return a.ord - b.ord; });
@@ -295,12 +287,9 @@
     }
 
     function buildSvg() {
-      var f = g(), v = curVb();
-      return '<svg class="mapsvg' + (st.hl.length ? ' has-hl' : '') + (isZoomed() ? ' zoomed' : '') + '" id="mapSvg" viewBox="' + vbStr(v) + '" role="img" aria-label="Bản đồ huyệt Diện Chẩn">' +
-        '<defs><clipPath id="' + f.clip + '"><path d="' + f.facePath + '"/></clipPath></defs>' +
-        '<g class="base">' + f.base + '</g>' +
-        '<g class="grid" id="gGrid"' + (st.grid ? '' : ' style="display:none"') + ' clip-path="url(#' + f.clip + ')">' + gridLines(st.side) + '</g>' +
-        '<g class="glabels" id="gGridLab"' + (st.grid ? '' : ' style="display:none"') + '>' + gridLabels(st.side) + '</g>' +
+      return '<svg class="mapsvg chartmap' + (st.hl.length ? ' has-hl' : '') + (isZoomed() ? ' zoomed' : '') + '" id="mapSvg" viewBox="' + vbStr(curVb()) + '" role="img" aria-label="Bản đồ huyệt Diện Chẩn">' +
+        DC_CHART.img(st.side) +
+        '<g class="grid" id="gGrid"' + (st.grid ? '' : ' style="display:none"') + '>' + gridLines(st.side) + '</g>' +
         '<g class="pts" id="gPts">' + pointGroups() + '</g>' +
         '</svg>';
     }
@@ -339,13 +328,13 @@
     }
     function focusPoint(id, zoom) {
       var p = byId[id]; if (!p) return;
-      var coords = st.side === 'front' ? p.xs : p.ps;
-      if (!coords || !coords.length) {
-        if (st.side === 'front' && p.ps.length) { st.side = 'side'; remountKeepVb(); coords = p.ps; }
-        else if (st.side === 'side' && p.xs.length) { st.side = 'front'; remountKeepVb(); coords = p.xs; }
+      var c = cpos(id, st.side);
+      if (!c) {
+        var other = st.side === 'front' ? 'side' : 'front';
+        if (cpos(id, other)) { st.side = other; remountKeepVb(); c = cpos(id, other); }
         else return;
       }
-      var f = g(), c = coords[0], x = st.side === 'front' && st.mirror ? 2 * GF.cx - c[0] : c[0], y = c[1];
+      var f = g(), x = st.mirror ? 2 * f.cx - c[0] : c[0], y = c[1];
       var nw = f.w / (zoom || 2.1), nh = nw * f.h / f.w;
       setVb({ x: x - nw / 2, y: y - nh / 2, w: nw, h: nh });
     }
@@ -404,15 +393,14 @@
       else {
         meta.push(p.side === 'front' ? 'Mặt chính diện' : 'Bên mặt & tai');
         meta.push('Ngang ' + p.row); meta.push('Dọc ' + p.col); meta.push(zoneName[p.zone] || '');
-      }
-      box.innerHTML =
+      }      box.innerHTML =
         '<div class="sel-h"><span class="seal lg' + (p.main ? ' main' : '') + '">' + id + '</span>' +
         '<div class="sel-b"><div class="sel-name">Huyệt ' + id + ' ' + tags.join(' ') + '</div>' +
         '<div class="sel-desc">' + esc(p.desc || (p.ref ? 'Có trong bảng phân loại, chưa có mô tả toạ độ.' : 'Chưa có mô tả.')) + '</div>' +
         '<div class="sel-meta">' + meta.filter(Boolean).map(esc).join(' · ') + (nUse ? ' · ' + nUse + ' phác đồ' : '') + '</div></div>' +
         '<button type="button" class="xbtn" id="selClose" aria-label="Đóng">' + ic('close') + '</button></div>' +
         '<div class="sel-acts"><a class="btn primary sm" href="#/huyet/' + id + '">Chi tiết huyệt ' + ic('chev') + '</a>' +
-        (p.xs.length || p.ps.length ? '<button type="button" class="btn sm" id="selFocus">Soi trên bản đồ</button>' : '') +
+        (anyPos(id) ? '<button type="button" class="btn sm" id="selFocus">Soi trên bản đồ</button>' : '') +
         (c.effects && c.effects.length ? '<span class="sel-fx">' + c.effects.slice(0, 3).map(function (x) { return esc(x.n); }).join(' · ') + '</span>' : '') +
         '</div>';
       box.hidden = false;
@@ -449,7 +437,7 @@
         if (st.hl.length) {
           var other = st.hl.filter(function (id) {
             var p = byId[id]; if (!p) return false;
-            return st.side === 'front' ? (!p.xs.length && p.ps.length) : (!p.ps.length && p.xs.length);
+            return !cpos(id, st.side) && anyPos(id);
           }).length;
           hb.hidden = false;
           hb.innerHTML = '<span class="hl-t">' + ic('layers') + ' Đang làm nổi: <b>' + esc(st.hlTitle || 'bộ huyệt') + '</b> · ' + st.hl.length + ' huyệt' +
@@ -464,7 +452,13 @@
     function remountKeepVb() {
       var box = $('#mapBox'); if (!box) return;
       box.innerHTML = buildSvg(); svg = $('#mapSvg', box);
-      bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
+      setAr(); bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
+    }
+
+    function setAr() {
+      var box = $('#mapBox'); if (!box) return;
+      var cf = g();
+      box.style.setProperty('--ar', (cf.w / cf.h).toFixed(4));
     }
 
     function toUser(cx, cy) {
@@ -522,7 +516,7 @@
     function mount() {
       var box = $('#mapBox'); if (!box) return;
       box.innerHTML = buildSvg(); svg = $('#mapSvg', box);
-      bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
+      setAr(); bindSvg(); applyVb(); syncCtl(); layoutLabels(); paintSelCard();
       var sideEl = $('#mapSide');
       if (sideEl) sideEl.addEventListener('click', function (e) {
         var b = e.target.closest('[data-side]'); if (!b || st.side === b.dataset.side) return;
@@ -538,7 +532,25 @@
         else if (a === 'grid') { st.grid = !st.grid; var gg = $('#gGrid', svg), gl = $('#gGridLab', svg); if (gg) gg.style.display = st.grid ? '' : 'none'; if (gl) gl.style.display = st.grid ? '' : 'none'; syncCtl(); }
         else if (a === 'nums') { st.nums = !st.nums; syncCtl(); layoutLabels(); }
         else if (a === 'flip') { st.mirror = !st.mirror; localStorage.setItem('dienchan_mirror', st.mirror ? '1' : '0'); remountKeepVb(); }
+        else if (a === 'fs') toggleFs();
       });
+      document.addEventListener('keydown', function (e) {
+        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+        if (e.key === 'f' || e.key === 'F') { if ($('#mapCard')) { e.preventDefault(); toggleFs(); } }
+        else if (e.key === 'Escape' && document.body.classList.contains('map-fs')) toggleFs();
+      });
+    }
+
+    function toggleFs() {
+      var card = $('#mapCard'); if (!card) return;
+      var on = card.classList.toggle('fs');
+      document.body.classList.toggle('map-fs', on);
+      var b = $('.mapctl [data-act="fs"]', card);
+      if (b) {
+        b.classList.toggle('on', on);
+        b.setAttribute('title', on ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình (F)');
+      }
+      layoutLabels();
     }
 
     function reset(q) {
@@ -547,12 +559,11 @@
       st.sel = null; hoverId = null; st.hl = []; st.hlTitle = ''; st.hlKey = '';
       if (q.pts) {
         var ids = String(q.pts).split(',').map(function (x) { return parseInt(x, 10); }).filter(function (x) { return byId[x]; });
-        st.hl = uniq(ids).filter(function (id) { return byId[id] && (byId[id].xs.length || byId[id].ps.length); });
+        st.hl = uniq(ids).filter(function (id) { return byId[id] && anyPos(id); });
         st.hlTitle = q.t || ''; st.hlKey = q.c || '';
         if (!q.side) {
-          var anyFront = st.hl.some(function (id) { return byId[id].xs.length > 0; });
-          var anySide = st.hl.some(function (id) { return byId[id].ps.length > 0; });
-          st.side = anyFront ? 'front' : (anySide ? 'side' : 'front');
+          var onFront = st.hl.some(function (id) { return !!cpos(id, 'front'); });
+          st.side = onFront ? 'front' : 'side';
         }
       }
     }
@@ -567,8 +578,8 @@
     return u;
   }
   function pickSide(pts) {
-    for (var i = 0; i < pts.length; i++) { var p = byId[pts[i]]; if (p && p.xs.length) return 'front'; }
-    for (var j = 0; j < pts.length; j++) { var q = byId[pts[j]]; if (q && q.ps.length) return 'side'; }
+    for (var i = 0; i < pts.length; i++) { if (cpos(pts[i], 'front')) return 'front'; }
+    for (var j = 0; j < pts.length; j++) { if (cpos(pts[j], 'side')) return 'side'; }
     return 'front';
   }
   function chip(id, main) { return '<a class="chip seal sm' + (main ? ' main' : '') + '" href="#/huyet/' + id + '">' + id + '</a>'; }
@@ -596,24 +607,74 @@
 
   // ------------------------------------------------------------------ diagram art renderer
   var Art = { zones: [], gi: 0, sel: -1, key: '' };
-  function zoneSvg(z, i, mini) {
-    var s = z.shape || '<circle cx="' + z.x + '" cy="' + z.y + '" r="' + (z.joint ? 7 : 8.5) + '"/>';
-    var m = z.m ? '<g transform="translate(' + MIRROR + ' 0) scale(-1 1)">' + s + '</g>' : '';
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var _msvg = null;
+  function msSvg() {
+    if (_msvg && _msvg.parentNode) return _msvg;
+    _msvg = document.createElementNS(SVGNS, 'svg');
+    _msvg.setAttribute('viewBox', '0 0 640 840');
+    _msvg.setAttribute('aria-hidden', 'true');
+    _msvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;left:-9999px;top:0';
+    document.body.appendChild(_msvg);
+    return _msvg;
+  }
+  // the diagram art is authored on the old 640×840 face; sample every element
+  // of a zone and push the samples through the chart warp so the zone lands on
+  // the printed chart instead of the old drawing
+  function sampleEl(el, mirror) {
+    var len = 0;
+    try { len = el.getTotalLength(); } catch (e) { len = 0; }
+    if (!len) return '';
+    var n = Math.max(14, Math.min(200, Math.round(len / 5)));
+    var out = [], first = null, last = null;
+    for (var i = 0; i <= n; i++) {
+      var pt = el.getPointAtLength(len * i / n);
+      var w = DC_CHART.warpFront(mirror ? 640 - pt.x : pt.x, pt.y);
+      if (!i) first = w;
+      last = w;
+      out.push(w[0].toFixed(1) + ' ' + w[1].toFixed(1));
+    }
+    var closed = Math.abs(first[0] - last[0]) < 1.5 && Math.abs(first[1] - last[1]) < 1.5;
+    var cls = el.getAttribute('class');
+    return '<path d="M' + out.join(' L') + (closed ? ' Z' : '') + '"' + (cls ? ' class="' + cls + '"' : '') + '/>';
+  }
+  var WARP_CACHE = {};
+  function warpMarkup(markup, mirror) {
+    var key = markup + (mirror ? '|m' : '');
+    if (WARP_CACHE[key] != null) return WARP_CACHE[key];
+    var host = msSvg(), box = document.createElementNS(SVGNS, 'g');
+    box.innerHTML = markup;
+    host.appendChild(box);
+    var out = '';
+    Array.prototype.forEach.call(box.querySelectorAll('path,ellipse,rect,circle,polygon,polyline,line'), function (el) {
+      out += sampleEl(el, mirror);
+    });
+    host.removeChild(box);
+    WARP_CACHE[key] = out;
+    return out;
+  }
+  function zoneSvg(z, i, mini, warpMode) {
+    var markup = z.shape || '<circle cx="' + z.x + '" cy="' + z.y + '" r="' + (z.joint ? 7 : 8.5) + '"/>';
+    var body;
+    if (warpMode) body = warpMarkup(markup, false) + (z.m ? warpMarkup(markup, true) : '');
+    else body = markup + (z.m ? '<g transform="translate(' + MIRROR + ' 0) scale(-1 1)">' + markup + '</g>' : '');
     var lab = '';
     if (!mini) {
       var lx = z.lx != null ? z.lx : z.x, ly = z.ly != null ? z.ly : z.y;
-      lab = '<g class="azl" transform="translate(' + lx + ' ' + ly + ')"><circle r="11"/><text>' + esc(z.n) + '</text></g>';
+      if (warpMode) { var w = DC_CHART.warpFront(lx, ly); lx = w[0]; ly = w[1]; }
+      lab = '<g class="azl" transform="translate(' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ')"><circle r="11"/><text>' + esc(z.n) + '</text></g>';
     }
-    return '<g class="az" data-i="' + i + '"><g class="azs">' + s + m + '</g>' + lab + '</g>';
+    return '<g class="az" data-i="' + i + '"><g class="azs">' + body + '</g>' + lab + '</g>';
   }
   var MIRROR = 640;
   function artSvg(art, gi, mini) {
     var g = art.groups[gi || 0];
-    var vb = art.view === 'hand' ? '0 0 ' + (art.w || 460) + ' ' + (art.h || 580) : '0 0 640 840';
-    var base = art.view === 'hand' ? art.base : DC_FACE.front.base;
+    var hand = art.view === 'hand', cf = DC_CHART.front;
+    var vb = hand ? '0 0 ' + (art.w || 460) + ' ' + (art.h || 580) : '26 22 600 790';
+    var base = hand ? art.base : DC_CHART.img('front');
     return '<svg class="artsvg' + (mini ? ' mini' : '') + ' view-' + art.view + '" viewBox="' + vb + '" role="img" aria-label="' + esc((art && art.title) || g.name) + '">' +
       '<g class="base">' + base + '</g><g class="azones">' +
-      g.zones.map(function (z, i) { return zoneSvg(z, i, mini); }).join('') + '</g></svg>';
+      g.zones.map(function (z, i) { return zoneSvg(z, i, mini, !hand); }).join('') + '</g></svg>';
   }
   function artSelect(i) {
     Art.sel = i;
@@ -702,21 +763,25 @@
       '<div><b>' + META.counts.detailed + '</b><span>phác đồ chi tiết</span></div>' +
       '<div><b>' + META.counts.diagrams + '</b><span>đồ hình</span></div>' +
       '</div></section>' +
-      '<section class="card mapcard">' +
+      '<section class="card mapcard" id="mapCard">' +
       '<div class="mapbar"><div class="seg" id="mapSide" role="tablist" aria-label="Mặt chính diện hoặc bên mặt">' +
       '<button type="button" data-side="front" class="on">Chính diện</button><button type="button" data-side="side">Bên mặt</button></div>' +
+      '<span class="mapbadge">' + ic('pin') + 'Đồ hình chính thức</span>' +
       '<div class="mapctl">' +
       '<button type="button" data-act="zout" title="Thu nhỏ" aria-label="Thu nhỏ">' + ic('minus') + '</button>' +
       '<button type="button" data-act="zin" title="Phóng to" aria-label="Phóng to">' + ic('plus') + '</button>' +
       '<button type="button" data-act="fit" title="Vừa khung" aria-label="Vừa khung">' + ic('fit') + '</button>' +
       '<span class="vsep"></span>' +
-      '<button type="button" data-act="grid" title="Lưới toạ độ ngang – dọc" aria-label="Lưới toạ độ">' + ic('grid') + '</button>' +
+      '<button type="button" data-act="grid" title="Hiện các tuyến ngang – dọc" aria-label="Tuyến toạ độ">' + ic('grid') + '</button>' +
       '<button type="button" data-act="nums" title="Hiện số huyệt" aria-label="Hiện số huyệt">' + ic('nums') + '</button>' +
       '<button type="button" data-act="flip" title="Đảo bên phải / trái" aria-label="Đảo bên">' + ic('flip') + '</button>' +
+      '<span class="vsep"></span>' +
+      '<button type="button" data-act="fs" title="Toàn màn hình (F)" aria-label="Toàn màn hình">' + ic('expand') + '</button>' +
       '</div></div>' +
       '<div class="hlbar" id="hlBar" hidden></div>' +
-      '<div class="mapbox" id="mapBox"></div>' +
+      '<div class="mapbox chartbox" id="mapBox"></div>' +
       '<div class="maphint" id="mapHint"></div>' +
+      '<p class="mapsrc">Đồ hình huyệt: <a href="https://dienchanviet.com/index.php/dien-chan-bui-quoc-chau/he-thong-huyet-dao-tren-vung-mat-cua-dien-chan" target="_blank" rel="noopener">dienchanviet.com</a> · toạ độ từng điểm đã đối chiếu với số in trên đồ hình.</p>' +
       '</section>' +
       '<section class="ptcard" id="mapSel" hidden></section>' +
       '</div>' +
@@ -833,21 +898,26 @@
     if (!p) { renderNotFound('Không tìm thấy huyệt ' + id); setNav('huyet'); return; }
     setNav('huyet');
     var app = $('#app');
-    var side = p.xs.length ? 'front' : 'side';
-    var f = DC_FACE[side];
-    var coords = side === 'front' ? p.xs : p.ps;
+    var side = chartSideOf(id) || (p.side === 'side' ? 'side' : 'front');
+    var f = DC_CHART.of(side);
+    var coords = [];
+    var c0 = cpos(id, side);
+    if (c0) { coords.push(c0); if (side === 'front' && isPair(p)) coords.push([2 * f.cx - c0[0], c0[1]]); }
     var vb;
     if (coords.length) {
-      var c0 = coords[0], nw = f.w / 2.15, nh = nw * f.h / f.w;
-      vb = { x: Math.max(0, Math.min(f.w - nw, c0[0] - nw / 2)), y: Math.max(0, Math.min(f.h - nh, c0[1] - nh / 2)), w: nw, h: nh };
+      var q0 = coords[0], nw = f.w / 2.7, nh = nw * f.h / f.w;
+      vb = { x: Math.max(0, Math.min(f.w - nw, q0[0] - nw / 2)), y: Math.max(0, Math.min(f.h - nh, q0[1] - nh / 2)), w: nw, h: nh };
     } else vb = { x: f.w * 0.2, y: f.h * 0.2, w: f.w * 0.6, h: f.h * 0.6 };
     var mini = '<svg class="ptmap" viewBox="' + [vb.x, vb.y, vb.w, vb.h].join(' ') + '" role="img" aria-label="Vị trí huyệt ' + id + '">' +
-      '<g class="base">' + f.base + '</g><g class="pts mini">' +
+      DC_CHART.img(side) + '<g class="pts mini">' +
       P.filter(function (q2) { return q2.id !== id; }).map(function (q2) {
-        var cs = side === 'front' ? q2.xs : q2.ps;
-        return cs.map(function (cc) { return '<circle class="mdot" cx="' + cc[0] + '" cy="' + cc[1] + '" r="3.6"/>'; }).join('');
+        var cc = cpos(q2.id, side);
+        if (!cc) return '';
+        var out = '<circle class="mdot" cx="' + cc[0] + '" cy="' + cc[1] + '" r="3.2"/>';
+        if (side === 'front' && isPair(q2)) out += '<circle class="mdot" cx="' + (2 * f.cx - cc[0]).toFixed(1) + '" cy="' + cc[1] + '" r="3.2"/>';
+        return out;
       }).join('') +
-      coords.map(function (cc) { return '<g class="mp on pulse" transform="translate(' + cc[0] + ' ' + cc[1] + ')"><circle class="ring" r="13"/><circle class="dot" r="5.6"/><text class="lab" x="9" y="5">' + id + '</text></g>'; }).join('') +
+      coords.map(function (cc) { return '<g class="mp on pulse" transform="translate(' + cc[0] + ' ' + cc[1] + ')"><circle class="ring" r="13"/><circle class="dot" r="5.4"/><text class="lab" x="9" y="5">' + id + '</text></g>'; }).join('') +
       '</g></svg>';
     var c = pcls[id] || {}, facts = [];
     if (p.ref) facts.push(['Bảng toạ độ', 'Chưa có trong bảng toạ độ công khai']);

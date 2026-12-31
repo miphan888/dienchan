@@ -1,9 +1,10 @@
 /* Diện Chẩn — service worker (offline cache) */
-var CACHE = 'dienchan-v5';
+var CACHE = 'dienchan-v7';
 var CORE = [
-  './', 'index.html', 'app.css', 'app.js', 'face.js', 'art.js', 'manifest.webmanifest',
+  './', 'index.html', 'app.css', 'app.js', 'chart.js', 'art.js', 'manifest.webmanifest',
   'data/points.js', 'data/classify.js', 'data/conditions.js', 'data/articles.js', 'data/detail.js',
-  'data/content.js', 'data/diagrams.js', 'data/guides.js', 'data/uses.js', 'data/meta.js',
+  'data/content.js', 'data/diagrams.js', 'data/guides.js', 'data/uses.js', 'data/meta.js', 'data/chart.js',
+  'charts/front.jpg', 'charts/side.jpg',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

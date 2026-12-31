@@ -8,10 +8,11 @@ Giao diện theo phong cách **Team light paper**: nền `#f5f5f7`, thẻ trắn
 
 ## Tính năng
 
-- **Bản đồ huyệt tương tác (SVG)**
-  - Hai hình: **mặt chính diện** (183 huyệt) và **mặt bên / vùng tai** (38 huyệt), tổng **221 huyệt có toạ độ**; thêm 18 huyệt có tên trong bảng phân loại.
-  - Vị trí vẽ theo lưới toạ độ của bảng tìm huyệt: 12 tuyến ngang **0–XII** chia đều, tuyến dọc **O, A, B, C, D, E, G, H, K, L, M, N** (theo mốc giải phẫu).
-  - Chạm vào điểm để xem huyệt; phóng to, kéo, chạm đúp để soi; bật **lưới toạ độ**, **hiện số huyệt**, **đảo bên phải/trái**.
+- **Bản đồ huyệt tương tác — trên chính đồ hình của nguồn**
+  - Nền bản đồ là **đồ hình huyệt Diện Chẩn chính thức** do **dienchanviet.com** (GS.TSKH Bùi Quốc Châu) công bố: *Đồ hình huyệt Diện Chẩn chính diện* và *trắc diện*, kèm hình tam giác mũi – mắt – miệng in sẵn.
+  - **Toạ độ điểm được hiệu chuẩn trực tiếp trên đồ hình** (`tools/calibrate_chart.py`): dựng lưới tuyến ngang 0–XII và tuyến dọc O, A, B, C, D, E, G, H, K, L, M, N theo đúng chỗ in trên hình, rồi **bắt từng điểm về đúng chấm xanh mà đồ hình in cho số huyệt đó** — sai số còn vài pixel, không còn hình vẽ lại.
+  - Hai mặt: **chính diện** (183 huyệt) và **trắc diện / vùng tai** (38 huyệt), tổng **221 huyệt có toạ độ**; thêm 18 huyệt có tên trong bảng phân loại.
+  - Chạm vào điểm để xem huyệt; phóng to, kéo, chạm đúp để soi; bật **các tuyến ngang – dọc**, **hiện số huyệt**, **đảo bên phải/trái**, và **toàn màn hình** (phím `F`).
   - **Làm nổi một bộ huyệt** (từ phác đồ, bảng phân loại hoặc tìm kiếm): các huyệt khác mờ đi, huyệt trong bộ hiện số trên bản đồ.
 - **Tìm kiếm không dấu** — gõ số huyệt (`127`), tên bệnh (`mat ngu`, `trao nguoc`), triệu chứng, bộ phận, tác dụng; kết quả gom nhóm Phác đồ · Huyệt · Bảng phân loại · Kỹ thuật · Cơ sở · Đồ hình.
 - **Tra cứu cách chữa trị theo tên** — **187 phác đồ**, gộp từ nhiều nguồn:
@@ -62,11 +63,14 @@ Giao diện theo phong cách **Team light paper**: nền `#f5f5f7`, thẻ trắn
 | `data/guides.js` | Diện Chẩn là gì, 5 phương pháp, 8 thuyết, Đồng ứng |
 | `data/uses.js` | Chỉ mục ngược: huyệt → các phác đồ dùng huyệt đó |
 | `data/meta.js` | Số liệu tổng hợp, danh sách vùng, định nghĩa lưới toạ độ |
-| `face.js`, `art.js` | Hình SVG mặt chính diện / mặt bên; các lớp đồ hình tương tác (vùng phản chiếu, bàn tay đồng ứng) |
+| `data/chart.js` | Hiệu chuẩn đồ hình nguồn: khổ ảnh, vị trí 13 tuyến ngang + các tuyến dọc, và **toạ độ từng huyệt trên đồ hình** |
+| `charts/front.jpg`, `charts/side.jpg` | Đồ hình huyệt chính diện / trắc diện của dienchanviet.com (phóng 2× để phóng to vẫn đọc được số) |
+| `chart.js` | Nạp hiệu chuẩn, đổi toạ độ, và **biến đổi (warp) các hình đồ hình cũ lên đồ hình in** |
+| `art.js` | Các lớp đồ hình tương tác (vùng phản chiếu, bàn tay đồng ứng) |
 | `app.css`, `app.js`, `index.html` | Giao diện, định tuyến, bản đồ, tìm kiếm (JavaScript thuần, không thư viện ngoài) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA: thêm vào MH chính, cache offline |
 
-Toạ độ và các vùng đồ hình là **sơ đồ minh hoạ theo mô tả trong bài giảng** (tuyến ngang I–XII chia đều, tuyến dọc theo mốc giải phẫu). Dùng để định hướng; khi tìm huyệt thực tế hãy dùng que dò theo phần “Cách xác định”.
+Toạ độ huyệt lấy **trên chính đồ hình của nguồn** (đã bắt về đúng chấm in cho từng số). Các **vùng đồ hình** vẫn là hình minh hoạ theo mô tả trong bài giảng, được chiếu lên đồ hình đó; dùng để định hướng, khi tìm huyệt thực tế hãy dùng que dò theo phần “Cách xác định”.
 
 ## Dựng lại dữ liệu
 
@@ -76,9 +80,12 @@ Các script trong `tools/` chạy từ thư mục gốc của dự án (Python 3
 python tools/fetch_sources.py     # tải các trang bài giảng chính -> sources/
 python tools/fetch_details.py     # tải ~60 bài phác đồ chi tiết + 42 giản thuật -> sources/extra3/
 python tools/build_data.py        # phân tích sources/ -> data/*.js
+python tools/calibrate_chart.py   # hiệu chuẩn đồ hình nguồn -> data/chart.js (+ ảnh kiểm tra)
 python tools/check_data.py        # kiểm tra dữ liệu (id huyệt, phác đồ, bước…)
 python tools/make_icons.py        # tạo lại icon PWA (cần pillow)
 ```
+
+`calibrate_chart.py` dò các tuyến in trên đồ hình, chiếu lưới toạ độ của bảng huyệt lên đó, rồi **bắt từng điểm về chấm xanh gần nhất mà đồ hình in cho số đó** (có bảng `OVERRIDES` cho vài điểm bị mực dính vào đường kẻ); ảnh kiểm tra `sources/charts/_debug_front.png` / `_debug_side.png` cho thấy điểm đỏ phủ lên chấm in.
 
 `build_data.py` gộp các phác đồ trùng tên (`ALIAS`), gán phác đồ chi tiết theo bảng `DETAIL_MAP`, đánh dấu huyệt chính (in đậm/gạch chân trong bảng gốc), tính vị trí SVG theo lưới toạ độ. Muốn thêm phác đồ chi tiết: thêm dòng vào `DETAIL_MAP` rồi chạy lại `fetch_details.py` + `build_data.py`.
 
@@ -92,6 +99,7 @@ Tổng hợp từ nguồn công khai **dienchanviet.com** — các bài giảng 
 - Bài giảng: Diện Chẩn là gì (Phần 01), Bốn bước khám bệnh (Phần 5), Cảm mạo (Phần 7), Mất ngủ & Nhức đầu (Phần 8), Tăng huyết áp (Phần 10), Đau dạ dày (Phần 12), Kiết lỵ (Phần 13), Yếu sinh lý (Phần 15)
 - Các thủ pháp trong Diện Chẩn (Phần 02), Các kỹ thuật điều trị, Tổng quát 32 giản thuật, 42 đại giản thuật, 8 nguyên tắc điều trị không dùng huyệt, 5 phương pháp – 5 nguyên tắc, Đồng ứng trong Diện Chẩn
 - Đồ hình phản chiếu nội tạng, ngoại vi, não bộ, hệ sinh dục; 6 vùng phản chiếu hệ bạch huyết
+- **Đồ hình huyệt chính diện & trắc diện** (ảnh nền của bản đồ) — dienchanviet.com, bài *Hệ thống huyệt đạo trên vùng mặt của Diện Chẩn*
 - Phác đồ chi tiết theo bệnh trên dienchanviet.vn (ghi rõ tác giả và đường dẫn từng bài trong ứng dụng)
 
 ## Miễn trừ
